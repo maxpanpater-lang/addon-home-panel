@@ -1,8 +1,8 @@
 ---
 name: Home Panel 2.0 Community
-version: "2.0.0-beta.2"
+version: "2.0.0-beta.4"
 slug: home_panel_community
-description: A web frontend for controlling the home
+description: Local dashboard with room and device discovery
 arch:
   - aarch64
   - amd64
@@ -13,9 +13,11 @@ panel_icon: mdi:home
 ingress_port: 8099
 homeassistant_api: true
 options:
+  discovery: false
   entities: []
   controls: []
 schema:
+  discovery: bool?
   entities:
     - str
   controls:

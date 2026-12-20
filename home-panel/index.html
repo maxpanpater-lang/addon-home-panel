@@ -1,87 +1,193 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Home Panel 2.0</title>
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home Panel</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:1130px;padding:4vw;color:#f4f6fb;background:radial-gradient(ellipse at 90% 0%,#224647,transparent 58%),#10151f;min-height:100vh;font:16px system-ui}header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #ffffff20;padding-bottom:24px}small,a,time{color:#afbfcb}h1{font-size:clamp(34px,6vw,65px);letter-spacing:-.05em;margin:40px 0 2px}nav{margin:30px 0 20px}button,article{background:#ffffff0b;color:inherit;border:1px solid #ffffff18;border-radius:22px;padding:20px;overflow-wrap:anywhere}button{font:inherit;cursor:pointer;padding:10px 15px}button:hover{border-color:#9bedd8}.active{background:#aaf3d9;color:#10271f}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:14px}article{display:flex;flex-direction:column;gap:16px;min-height:162px;background:linear-gradient(130deg,#ffffff10,#ffffff04)}article.on{background:linear-gradient(130deg,#28534b,#1a3538)}section{justify-content:space-between;margin-top:auto}strong{font-size:25px;font-weight:500}small{font-size:13px}footer{margin-top:42px;font-size:13px}#status{color:#acf3d8}#msg{color:#ffc795}button:disabled{opacity:.5} @media(max-width:550px){main{grid-template-columns:1fr 1fr;gap:9px}article{padding:14px}button{font-size:14px;padding:10px}strong{font-size:20px}body{padding-top:25px}}
-article{backdrop-filter:blur(18px);transition:background .3s;min-width:0}article.on small:before{content:'● ';color:#9ffbd2;animation:pulse 2.5s infinite}body.kiosk footer,body.kiosk h1,body.kiosk nav{display:none}body.kiosk main{margin-top:24px}header{margin-bottom:16px}article[draggable=true]{cursor:grab}article.over{border-color:#9ffbd2}@keyframes pulse{50%{opacity:.42}}@media(prefers-reduced-motion:reduce){*,:before{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}body{margin:0;color:#f1f5ff;font:15px system-ui;background:radial-gradient(ellipse at 15% 0%,#1d3346,transparent 58%),radial-gradient(ellipse at 100% 45%,#212139,transparent 65%),#0b111c;background-attachment:fixed;min-height:100vh;--accent:#8af0dc;--muted:#a9bacd;--glass:#b0d7ff0c;--edge:#dbedff1a}
+body.light{color:#122739;background:linear-gradient(125deg,#dceef6,#f3f1fa);--muted:#466076;--glass:#ffffff99;--edge:#33445a20;--accent:#006856}
+#app{max-width:1390px;margin:auto;padding:24px 4vw 55px}
+header,section,.row,nav,.bar{display:flex;align-items:center;gap:10px}header,.row,.bar{justify-content:space-between}header{margin-bottom:26px;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit;background:var(--glass);border:1px solid var(--edge);border-radius:14px;padding:10px 14px;min-height:40px;cursor:pointer}
+button{display:inline-flex;justify-content:center;align-items:center;gap:8px;white-space:nowrap;transition:.18s}button:hover,button:focus-visible,article.over{border-color:var(--accent)}button:active{transform:scale(.97)}button:disabled{opacity:.42;cursor:default}
+button.active,.primary{background:#96efda;color:#092727}svg{width:21px;height:21px;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.logo{font-size:19px;letter-spacing:-.7px;font-weight:650}.logo svg{color:var(--accent);width:29px;height:29px}
+small,.muted,time{color:var(--muted);font-size:13px}#status{color:var(--accent);font-size:13px}#status:before{content:'● ';font-size:11px}
+#hero{isolation:isolate;position:relative;overflow:hidden;border-radius:28px;padding:clamp(22px,3vw,42px);min-height:190px;background:linear-gradient(110deg,#162b45 15%,#36567a 58%,#ab797c);color:white;display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #ffffff20}
+#hero>svg{position:absolute;inset:0;width:100%;height:100%;stroke:none;z-index:-1}#hero time{color:#e2ebff}h1{font-size:clamp(32px,4.6vw,64px);letter-spacing:-.055em;line-height:1.08;margin:8px 0 15px}#weather{text-align:right;font-size:17px;text-shadow:0 2px 14px #102340}#weather b{display:block;font-size:clamp(24px,3.8vw,48px);font-weight:550;letter-spacing:-.04em}
+nav{margin:23px 0 18px;overflow:auto;scrollbar-width:thin;padding-bottom:5px}nav button{background:transparent;border-color:transparent;border-radius:24px;color:var(--muted)}nav button:last-child{margin-left:auto;border-color:var(--edge)}
+.bar{margin:18px 0;flex-wrap:wrap}h2{font-size:23px;letter-spacing:-.7px;margin:0}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(241px,100%),1fr));gap:15px}
+article{border-radius:24px;border:1px solid var(--edge);background:linear-gradient(130deg,var(--glass),transparent),var(--glass);padding:19px;display:flex;flex-direction:column;min-width:0;gap:8px;min-height:189px;box-shadow:0 10px 22px #0000000a;backdrop-filter:blur(20px);overflow-wrap:anywhere}
+article.live{background:linear-gradient(132deg,#35bb9a24,var(--glass));border-color:#6bfada35}article.off{opacity:.68}article[draggable=true]{cursor:grab}article .row{flex-wrap:wrap}
+.badge{width:43px;height:43px;display:grid;place-items:center;border-radius:15px;background:color-mix(in srgb,currentColor 13%,transparent);color:#89cbff}.badge svg{width:24px;height:24px}.warm{color:#ffb574}.green{color:#7fe5c4}.violet{color:#c3abff}.light .badge{color:#216389}
+.live .badge{animation:glow 2.8s ease-in-out infinite}.spin svg{animation:rotate 4s linear infinite}@keyframes rotate{to{transform:rotate(360deg)}}@keyframes glow{50%{box-shadow:0 0 22px #62dabe38}}
+.star{padding:7px;color:var(--muted);border:0;background:transparent}.star[aria-pressed=true]{color:#ffbd69}.star[aria-pressed=true] svg{fill:currentColor}
+article b{font-size:16px;font-weight:550}strong{font-size:clamp(23px,2.2vw,31px);font-weight:550;letter-spacing:-.035em;font-variant-numeric:tabular-nums}strong small{font-size:16px;letter-spacing:0}article .value{margin-top:auto}meter{width:100%;height:10px;accent-color:var(--accent)}.sub{border-top:1px solid var(--edge);padding-top:8px;font-size:13px}
+dialog{background:#142132;color:#f6f9ff;border:1px solid #ffffff20;border-radius:25px;width:min(670px,96vw);padding:22px;max-height:92dvh}dialog::backdrop{background:#050a14ac;backdrop-filter:blur(8px)}dialog small{color:#adc2d7}dialog input[type=search]{width:100%;background:#ffffff0b;cursor:text}dialog label{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff15;overflow-wrap:anywhere}input[type=checkbox]{width:18px;min-height:18px;flex:none;accent-color:#73e8cd}#results{max-height:46dvh;overflow:auto}#results h3{margin:20px 0 0;color:#8ee4d7;font-size:14px}option{color:#111;background:white}#error,#notice{color:#f4af70}footer{margin-top:32px}a{color:inherit}.kiosk nav,.kiosk .tools,.kiosk footer,.kiosk #discover{display:none}
+@media(max-width:610px){#app{padding:16px 13px 36px}main{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}article{padding:13px;border-radius:19px;min-height:170px}article b{font-size:14px}.badge{width:36px;height:36px}#hero{min-height:163px;padding:18px;align-items:flex-start;flex-direction:column}#weather{display:flex;align-items:center;gap:10px;font-size:14px}#weather b{font-size:20px}h1{font-size:33px;margin-bottom:4px}header{margin-bottom:15px}header section{gap:5px}button{padding:9px;font-size:13px}.logo{font-size:16px}.logo svg{width:23px}#status{font-size:11px}nav{gap:3px;margin:14px 0 4px}h2{font-size:19px}.bar{margin:12px 0}.tools{gap:5px}strong{font-size:21px}#discover span{display:none}dialog{padding:15px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<header><b>⌂　Home Panel <small>2.0</small></b><small id="status"></small><button id="mode">Kiosk</button></header>
-<h1>Home Panel · Test</h1><time></time>
-<nav></nav><div id="msg" role="status"></div><main></main>
-<footer><a href="https://github.com/hassio-addons/addon-home-panel/tree/367ed2e3979acbea12ecdd042ae687d40dc5c5bc" target="_blank" rel="noopener noreferrer">Originalprojekt auf GitHub ↗</a></footer>
+<div id="app"><header><section class="logo">Home Panel</section><section><span id="status">Verbinde …</span><button id="theme" title="Darstellung wechseln"></button><button id="kiosk" title="Kiosk"></button><button id="discover" class="primary"><span>Geräte</span></button></section></header>
+<div id="hero">
+<svg viewBox="0 0 1100 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs><radialGradient id="sky"><stop stop-color="#ffce96" stop-opacity=".85"/><stop offset="1" stop-color="#ff9584" stop-opacity="0"/></radialGradient><linearGradient id="lake" x2="0" y2="1"><stop stop-color="#7e8ba6"/><stop offset="1" stop-color="#233957"/></linearGradient></defs>
+<circle cx="794" cy="93" r="220" fill="url(#sky)"/><circle cx="794" cy="93" r="34" fill="#ffe1b8"/>
+<path fill="#617599" d="M280 170 470 86 510 92 600 42 633 67 690 80 757 116 851 94 929 46 1000 81 1100 20V210H280Z"/>
+<path fill="#fed8bf" opacity=".66" d="M537 77 600 42 633 67 658 74 606 60 596 65 583 58Z M883 74 929 46 965 64 930 57 917 64 918 59Z"/>
+<path fill="#344e70" d="M300 177 510 101 568 119 628 89 727 135 811 139 910 105 994 65 1100 110V210H300Z"/>
+<path fill="url(#lake)" d="M410 143H1100V210H410Z"/><path stroke="#ffd4ac" opacity=".6" d="M751 148h82m-66 6h52m-88 8h79m-35 7h66m-64 9h43m-22 8h34"/>
+<path fill="#172f4a" d="M0 56 230 84 380 73 488 128 561 139 650 171 711 184 529 189 623 210H0ZM1100 85 990 129 950 151 858 166 1000 177 932 194 890 210H1100Z"/>
+</svg><div><time></time><h1>Mein Zuhause</h1><div id="summary"></div></div><div id="weather"></div></div>
+<nav></nav><div id="error" role="status"></div>
+<div class="bar"><h2></h2><section class="tools"><select id="room" aria-label="Raum"></select><button id="sort">Sortieren</button></section></div>
+<main></main><footer><small>Home Panel 2.0 · Beta 4　<a href="https://github.com/hassio-addons/addon-home-panel" target="_blank" rel="noreferrer">Originalprojekt ↗</a></small></footer></div>
+<dialog><div class="row"><h2>Geräte entdecken</h2><button id="close">Schließen</button></div><p id="notice"></p><input type="search" placeholder="Name, Raum oder Entität suchen" aria-label="Geräte suchen"><label><input id="more" type="checkbox">Auch Offline-Geräte und Diagnose anzeigen</label><div id="results"></div><div class="bar"><small id="count"></small><button class="primary" id="save">Übernehmen</button></div></dialog>
 <script>
-const $=s=>document.querySelector(s), demo=location.protocol==='file:',labels=['Alle','Steuerung','Messwerte','Favoriten'];
-let rows=[],filter=0,editing=false,drag=null,order=[],favs=[];
-try{favs=JSON.parse(localStorage.hp2fav||'[]')}catch{}
-try{order=JSON.parse(localStorage.hp2order||'[]').filter(x=>typeof x==='string')}catch{order=[]}
-if(!Array.isArray(favs))favs=[]
-$('#mode').onclick=()=>{const k=document.body.classList.toggle('kiosk');$('#mode').textContent=k?'Kiosk beenden':'Kiosk';editing=false;draw()}
-function move(id,to){
- const ids=rows.map(r=>r[0]),from=ids.indexOf(id)
- if(from<0||to<0||to>=ids.length)return
- ids.splice(from,1);ids.splice(to,0,id);order=ids
- try{localStorage.hp2order=JSON.stringify(ids)}catch{$('#msg').textContent='Reihenfolge nur für diese Sitzung gespeichert.'}
- draw()
+const $=q=>document.querySelector(q),dialog=$('dialog'),demo=location.protocol==='file:'
+function add(p,tag,t='',cls='',fn){let e=document.createElement(tag);e.className=cls;e.textContent=t;if(fn)e.onclick=fn;p.append(e);return e}
+const paths={
+home:'M3 11 12 3 21 11V21H15V14H9V21H3Z',
+star:'M12 2 15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',
+temperature:'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 9v9m6-12h3m-3 4h2',
+battery:'M2 7h18v10H2zM22 10v4M5 10v4m4-4v4m4-4v4',
+power:'M14 2 4 14h7l-1 8 10-13h-7Z',
+light:'M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8ZM10 21h4',
+vacuum:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M5 14q7 6 14 0M14 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+weather:'M5 19a4 4 0 1 1 1-8 6 6 0 1 1 12 0 4 4 0 1 1 0 8Z',
+camera:'M2 7h14v12H2zM16 11l6-4v12l-6-4',
+humidity:'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z',
+pc:'M2 4h20v13H2ZM12 17v4M7 21h10',
+sensor:'M2 12h5l3-8 4 16 3-8h5',
+plus:'M12 4v16M4 12h16',expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+theme:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
+fan:'M12 12C-4 8 13-6 12 12c12-12 16 9 0 0 6 17-15 10 0 0Z'}
+function icon(p,k){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),d=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');d.setAttribute('d',paths[k]||paths.sensor);s.append(d);p.prepend(s)}
+function read(k){try{let v=JSON.parse(localStorage[k]);if(Array.isArray(v))return v}catch{}return []}
+function save(k,v){try{localStorage[k]=JSON.stringify(v)}catch{$('#error').textContent='Speicherung im Browser nicht möglich.'}}
+let fav=read('hp2fav'),order=read('hp2order'),data={rows:[]},page='Übersicht',area='',editing=false,drag,online=false,pending=false,items=[],selected=new Set()
+const domain=x=>x.id.split('.')[0],type=x=>/computer|desktop|\bpc\b/i.test(x.name)&&domain(x)==='binary_sensor'?'pc':x.kind==='energy'?'power':x.kind||domain(x)
+const zone=x=>x.area||'Ohne Raum',label=x=>x.name.replace(/battery level/ig,'Akkustand').replace(/battery temperature/ig,'Akkutemperatur').replace(/battery/ig,'Akku').replace(/cleaning area/ig,'Reinigungsfläche').replace(/temperature/ig,'Temperatur').replace(/power/ig,'Leistung')
+const names={on:'An',off:'Aus',docked:'Angedockt',cleaning:'Reinigt',returning:'Rückkehr',charging:'Lädt',unknown:'Unbekannt',unavailable:'Offline',cloudy:'Bewölkt',sunny:'Sonnig',rainy:'Regen',partlycloudy:'Teils bewölkt','clear-night':'Klare Nacht',fog:'Nebel',snowy:'Schnee',windy:'Windig',pouring:'Starkregen',idle:'Bereit',paused:'Pausiert',playing:'Wiedergabe',heat:'Heizen',cool:'Kühlen',open:'Offen',closed:'Geschlossen'}
+const fmt=v=>v!==''&&Number.isFinite(Number(v))?Number(v).toLocaleString('de-DE',{maximumFractionDigits:2}):String(v)
+const value=x=>Object.hasOwn(names,x.state)?names[x.state]:fmt(x.state)
+const categories={'Übersicht':'home','Räume':'expand','Klima':'temperature','Energie':'power','Technik':'pc','Favoriten':'star'}
+const group=x=>['power','energy'].includes(x.kind)?'Energie':['temperature','humidity','weather','climate'].includes(type(x))?'Klima':'Technik'
+function clock(){$('time').textContent=new Date().toLocaleString('de-DE',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}
+function move(id,n){let a=cards().map(x=>x.id),j=a.indexOf(id);if(j<0||n<0||n>=a.length)return;a.splice(j,1);a.splice(n,0,id);order=a;save('hp2order',a);draw()}
+function cards(){
+ const rows=data.rows.map(x=>({...x,parts:[]})),rank=x=>order.includes(x.id)?order.indexOf(x.id):Infinity
+ const hidden=new Set()
+ if(page==='Übersicht'||page==='Räume'){
+ for(let x of rows.filter(r=>['vacuum','climate','light','fan','media_player'].includes(domain(r))&&r.device)){
+ x.parts=rows.filter(r=>r.device===x.device&&domain(r)==='sensor'&&!hidden.has(r.id)).slice(0,4)
+ x.parts.forEach(r=>hidden.add(r.id))
+ }}
+ return rows.filter(x=>!hidden.has(x.id)&&(!area||zone(x)===area)&&(page==='Übersicht'||page==='Räume'||group(x)===page||page==='Favoriten'&&fav.includes(x.id))).sort((a,b)=>rank(a)-rank(b))
 }
-function add(parent,tag,text,fn,cls=''){let e=document.createElement(tag);e.textContent=text;e.className=cls;if(fn)e.onclick=fn;parent.append(e);return e}
-function draw(){
- const main=$('main');main.replaceChildren();$('nav').replaceChildren()
- labels.forEach((v,k)=>add($('nav'),'button',v,()=>{filter=k;editing=false;draw()},k===filter?'active':''))
- add($('nav'),'button',editing?'Fertig':'Sortieren',()=>{editing=!editing;filter=0;draw()},editing?'active':'')
- const rank=id=>order.includes(id)?order.indexOf(id):Infinity
- rows.sort((a,b)=>rank(a[0])-rank(b[0]))
- for(const [id,name,state,unit,allowed] of rows){
- let control=allowed&&/^(light|fan|switch)\./.test(id),fav=favs.includes(id)
- if(![true,control,!control,fav][filter])continue
- let card=add(main,'article','',null,state==='on'?'on':'')
- let head=add(card,'section','');head.style.marginTop=0
- add(head,'small',id.split('.')[0].toUpperCase())
- let star=add(head,'button',fav?'★':'☆',()=>{favs=fav?favs.filter(x=>x!==id):[...favs,id];try{localStorage.hp2fav=JSON.stringify(favs)}catch{}draw()})
- star.setAttribute('aria-label','Favorit '+name);star.setAttribute('aria-pressed',fav)
- add(card,'b',name)
+function tile(parent,x,n,total){
+ const k=type(x),live=['on','cleaning','charging','playing','heat'].includes(x.state)
+ const card=add(parent,'article','',x.offline?'off':live?'live':'')
+ const line=add(card,'div','','row')
+ icon(add(line,'span','','badge '+(['temperature','light','power'].includes(k)?'warm':['battery','vacuum','pc'].includes(k)?'green':['camera','fan'].includes(k)?'violet':'')+(live&&k==='fan'?' spin':'')),k)
+ const star=add(line,'button','','star',()=>{fav=fav.includes(x.id)?fav.filter(i=>i!==x.id):[...fav,x.id];save('hp2fav',fav);draw()})
+ icon(star,'star');star.setAttribute('aria-label','Favorit '+x.name);star.setAttribute('aria-pressed',fav.includes(x.id))
+ add(card,'small',x.area||({light:'Licht',camera:'Kamera',weather:'Wetter',sensor:'Messwert',binary_sensor:'Status',vacuum:'Saugroboter',switch:'Schalter'}[domain(x)]||'Gerät'))
+ add(card,'b',label(x)).title=x.id
+ const row=add(card,'div','','row value'),v=add(row,'strong',value(x))
+ if(!x.offline&&x.unit)add(v,'small',' '+x.unit)
+ if(x.unit==='%'&&!x.offline){let m=add(card,'meter');m.max=100;m.value=Number(x.state);m.setAttribute('aria-label',x.name)}
+ if(x.temp!=null)add(card,'small',fmt(x.temp)+' '+x.tempUnit+(x.humidity!=null?' · '+x.humidity+' %':''))
+ for(let p of x.parts){let r=add(card,'div','','row sub');add(r,'small',label(p).replace(x.name,'').trim()||label(p));add(r,'span',value(p)+(p.offline?'':' '+p.unit))}
  if(editing){
-  const n=rows.findIndex(x=>x[0]===id)
-  card.draggable=true
-  card.ondragstart=e=>{drag=id;e.dataTransfer.setData('text/plain',id)}
-  card.ondragover=e=>{e.preventDefault();card.classList.add('over')}
-  card.ondragleave=()=>card.classList.remove('over')
-  card.ondrop=e=>{e.preventDefault();move(drag,n);drag=null}
-  card.ondragend=()=>{drag=null}
-  const tools=add(card,'section','')
-  add(tools,'button','←',()=>move(id,n-1)).disabled=n===0
-  add(tools,'button','→',()=>move(id,n+1)).disabled=n===rows.length-1
+ card.draggable=true;card.ondragstart=e=>{drag=x.id;e.dataTransfer.setData('text/plain',drag)}
+ card.ondragover=e=>{e.preventDefault();card.classList.add('over')};card.ondragleave=()=>card.classList.remove('over')
+ card.ondrop=e=>{e.preventDefault();move(drag,n);drag=null};card.ondragend=()=>drag=null
+ let tools=add(card,'div','','row');add(tools,'button','←','',()=>move(x.id,n-1)).disabled=!n;add(tools,'button','→','',()=>move(x.id,n+1)).disabled=n===total-1
+ }else if(x.control&&['light','switch','fan'].includes(domain(x))&&['on','off'].includes(x.state)){
+ add(row,'button',live?'Aus':'An','',()=>control(x.id,live?'off':'on')).disabled=!online
  }
- let line=add(card,'section','')
- add(line,'strong',({docked:'Angedockt',cleaning:'Reinigt',charging:'Lädt',cloudy:'Bewölkt',sunny:'Sonnig',rainy:'Regen',on:'An',off:'Aus',unknown:'Unbekannt',unavailable:'Offline'}[state]||state)+' '+(unit||''))
- if(!editing&&control&&['on','off'].includes(state))add(line,'button',state==='on'?'Aus':'An',()=>sync(id,state==='on'?'off':'on'))
- }
- if(!main.children.length)add(main,'p',rows.length?'Keine passenden Geräte.': 'In den App-Optionen unter entities gültige Entity-IDs eintragen und neu starten.')
 }
-let pending=null
-function sync(id,action){
- if(editing)return
- if(pending){
-  if(id)return pending.then(()=>sync(id,action))
-  return pending
- }
- pending=refresh(id,action).finally(()=>{pending=null})
- return pending
+function draw(){
+ const main=$('main'),nav=$('nav'),room=$('#room')
+ main.replaceChildren();nav.replaceChildren();room.replaceChildren()
+ const rows=data.rows,rooms=[...new Set(rows.map(zone))].sort()
+ if(!rooms.includes(area))area=''
+ add(room,'option','Alle Räume').value=''
+ rooms.forEach(z=>add(room,'option',z).value=z);room.value=area;room.disabled=editing
+ for(let [p,k] of Object.entries(categories))icon(add(nav,'button',p,page===p?'active':'',()=>{page=p;area='';editing=false;draw()}),k)
+ $('#sort').textContent=editing?'Fertig':'Sortieren'
+ $('#summary').textContent=rows.length+' Entitäten · '+rows.filter(x=>x.offline).length+' ohne Daten'
+ const weather=rows.find(x=>domain(x)==='weather'),w=$('#weather');w.replaceChildren()
+ if(weather){if(weather.temp!=null)add(w,'b',fmt(weather.temp)+' '+weather.tempUnit);add(w,'span',value(weather))}
+ const a=cards()
+ $('.bar h2').textContent=editing?'Reihenfolge':page
+ if(page==='Räume'&&!area){
+ for(let z of rooms){add(main,'h2',z).style.gridColumn='1/-1';a.filter(x=>zone(x)===z).forEach(x=>tile(main,x))}
+ }else a.forEach((x,n)=>tile(main,x,n,a.length))
+ if(!a.length)add(main,'p',page==='Favoriten'?'Mit dem Stern markierst du deine Favoriten.':'Keine passenden Geräte.')
 }
-async function refresh(id,action){
- try{
- if(demo){if(id)rows.find(x=>x[0]===id)[2]=action}
- else{
- if(id){const r=await fetch('control',{method:'POST',signal:AbortSignal.timeout(12000),headers:{'X-Panel':'1','Content-Type':'application/json'},body:JSON.stringify({id,action})});if(!r.ok)throw Error()}
- const res=await fetch('states',{signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error()
- const data=await res.json();if(!Array.isArray(data))throw Error()
- if(editing)return
- if(!id&&JSON.stringify(data)===JSON.stringify(rows)&&$('#status').textContent==='Verbunden')return
- rows=data}
- $('#status').textContent=demo?'Vorschau · Beispieldaten':'Verbunden';$('#msg').textContent='';draw()
- }catch{$('#status').textContent='Keine Verbindung';$('#msg').textContent='Anfrage fehlgeschlagen. Daten werden erneut abgerufen.';if(!editing)$('main').replaceChildren()}
 
+async function api(path,body){
+ const res=await fetch(path,{signal:AbortSignal.timeout(21000),...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Panel':'1'},body:JSON.stringify(body)}:{})})
+ if(!res.ok)throw Error();return res.json()
 }
-function clock(){$('time').textContent=new Date().toLocaleString('de-DE',{dateStyle:'full',timeStyle:'short'})}
+async function refresh(){
+ if(pending||editing||dialog.open||demo)return
+ pending=true
+ try{
+ const next=await api('dashboard')
+ if(editing)return
+ const changed=!online||JSON.stringify(next)!==JSON.stringify(data)
+ data=next;online=true;$('#status').textContent='Verbunden';$('#error').textContent=''
+ if(changed)draw()
+ }catch{online=false;$('#status').textContent='Offline';$('#error').textContent='Verbindung unterbrochen. Angezeigt werden die letzten Werte.';if(!editing)draw()}
+ finally{pending=false}
+}
+async function control(id,action){
+ if(!online)return
+ try{await api('control',{id,action});await refresh()}catch{$('#error').textContent='Schalten fehlgeschlagen.'}
+}
+const results=$('#results'),search=$('input[type=search]'),notice=$('#notice')
+function count(){$('#count').textContent=selected.size+' ausgewählt · '+items.length+' erkannt'}
+function show(){
+ results.replaceChildren();let last=null
+ const q=search.value.toLowerCase().trim()
+ for(let x of items){
+ const header=zone(x)+' · '+(x.title||domain(x))
+ if(![header,x.name,x.id,label(x)].join(' ').toLowerCase().includes(q))continue
+ if(!q&&!$('#more').checked&&!selected.has(x.id)&&(x.offline||/firmware|diagnostic|overheat|overload|voltage|reset|update|uptime|rssi|signal_strength|restart|calibration|debug/.test(x.id)))continue
+ if(last!==header){add(results,'h3',header);last=header}
+ const l=add(results,'label'),c=add(l,'input');c.type='checkbox';c.checked=selected.has(x.id);c.disabled=x.fixed
+ c.onchange=()=>{if(c.checked)selected.add(x.id);else selected.delete(x.id);count()}
+ const t=add(l,'div',label(x));add(t,'br');add(t,'small',x.id+(x.fixed?' · App-Option':x.offline?' · Offline':''))
+ }
+ if(!results.children.length)add(results,'p','Keine Treffer.')
+ count()
+}
+$('#discover').onclick=async()=>{
+ dialog.showModal();items=[];results.replaceChildren();search.value='';$('#more').checked=false;$('#count').textContent='';$('#save').disabled=true
+ if(!data.discovery){notice.textContent='Aktiviere discovery in der App-Konfiguration und starte die App neu.';return}
+ notice.textContent='Suche Geräte …'
+ try{const r=await api('catalog');items=r.rows.sort((a,b)=>(zone(a)+(a.title||domain(a))+a.name).localeCompare(zone(b)+(b.title||domain(b))+b.name))
+ selected=new Set(items.filter(x=>x.selected).map(x=>x.id));notice.textContent=(r.registry?'':'Raumdaten fehlen. ')+'Auswahl für alle Panel-Nutzer. Feste Einträge verwaltest du in den App-Optionen.';show();$('#save').disabled=false
+ }catch{notice.textContent='Erkennung fehlgeschlagen. Bitte erneut öffnen.'}
+}
+search.oninput=show;$('#more').onchange=show;$('#close').onclick=()=>dialog.close()
+$('#save').onclick=async()=>{
+ $('#save').disabled=true
+ try{
+ const changed=items.filter(x=>!x.fixed&&x.selected!==selected.has(x.id))
+ if(changed.length)await api('select',{add:changed.filter(x=>!x.selected).map(x=>x.id),remove:changed.filter(x=>x.selected).map(x=>x.id)})
+ dialog.close();editing=false;page='Übersicht';area='';await refresh();draw()
+ }catch{notice.textContent='Speichern fehlgeschlagen. Maximal 250 zusätzliche Entitäten.'}
+ finally{$('#save').disabled=false}
+}
+$('#room').onchange=e=>{area=e.target.value;draw()}
+$('#sort').onclick=()=>{editing=!editing;page='Übersicht';area='';draw();if(!editing)refresh()}
+$('#theme').onclick=()=>save('hpTheme',[document.body.classList.toggle('light')])
+document.body.classList.toggle('light',!!read('hpTheme')[0])
+$('#kiosk').onclick=()=>{const k=document.body.classList.toggle('kiosk');$('#kiosk').title=k?'Kiosk beenden':'Kiosk';editing=false;draw()}
+for(let [s,k] of [['.logo','home'],['#theme','theme'],['#kiosk','expand'],['#discover','plus']])icon($(s),k)
+$('#discover').setAttribute('aria-label','Geräte entdecken')
 clock();setInterval(clock,10000)
-if(demo)rows=[['light.lounge','Wohnzimmer','on','',true],['light.bed','Schlafzimmer','off','',true],['switch.desk','Schreibtisch','on','',true],['fan.air','Ventilator','off','',true],['sensor.temp','Raumtemperatur','21,6','°C'],['sensor.load','PC-Auslastung','28','%'],['sensor.power','Stromverbrauch','342','W'],['sensor.vac','Saugroboter','86','%']]
-else setInterval(()=>sync(),5000)
-sync()
+if(demo){
+ data.rows=[['weather.home','Wetter','cloudy',''],['light.room','Licht','on',''],['sensor.room','Temperatur','21.5','°C','temperature'],['vacuum.bot','Roboter','docked',''],['sensor.bat','Akku','78','%','battery']].map(([id,name,state,unit,kind])=>({id,name,state,unit,kind,area:'Wohnzimmer'}))
+ $('#status').textContent='Demo';draw()
+}else{refresh();setInterval(refresh,5000)}
 </script></html>

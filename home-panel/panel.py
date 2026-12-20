@@ -1,4 +1,5 @@
 import os,json,urllib.request as http
+import re,time,threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
@@ -7,6 +8,62 @@ def api(path,body=None):
         headers={'Authorization':'Bearer '+os.environ['SUPERVISOR_TOKEN'],'Content-Type':'application/json'})
     with http.urlopen(req,timeout=8) as r:
         return json.load(r)
+
+selection=Path('/data/selection.json')
+lock=threading.Lock()
+metadata={}
+stamp=0
+discovery=False
+extra=[]
+domains={'weather','vacuum','light','fan','switch','climate','camera','cover','media_player'}
+classes={'temperature','humidity','battery','power','energy','pressure','illuminance','carbon_dioxide','pm25','atmospheric_pressure','water'}
+
+def eligible(x):
+    i=x['entity_id']
+    if not re.fullmatch(r'[a-z_]+\.[a-z0-9_]+',i): return False
+    d=i.split('.')[0]
+    c=x['attributes'].get('device_class')
+    return (d in domains or (d=='sensor' and c in classes) or
+            (d=='binary_sensor' and c in ('motion','occupancy','window','door','plug','battery_charging','connectivity')))
+
+def registry(ids):
+    global metadata,stamp
+    if time.monotonic()<stamp: return metadata
+    if not ids: return {}
+    # Only validated object IDs enter the fixed template.
+    safe=[i for i in ids if re.fullmatch(r'[a-z_]+\.[a-z0-9_]+',i)]
+    template="""{% for i in IDS %}{% if loop.first %}[{% endif %}
+    {{ [i,area_name(i),device_id(i),device_attr(i,'name_by_user') or device_attr(i,'name')] | to_json }}
+    {% if not loop.last %},{% else %}]{% endif %}{% endfor %}""".replace('IDS',json.dumps(safe))
+    try:
+        result=api('template',json.dumps({'template':template}).encode())
+        if isinstance(result,str): result=json.loads(result)
+        metadata={i:(area,device,name) for i,area,device,name in result}
+        stamp=time.monotonic()+300
+    except Exception:
+        stamp=time.monotonic()+60
+    return metadata
+
+def dashboard(catalog=False):
+    states={x['entity_id']:x for x in api('states')} if visible or discovery else {}
+    candidates={i for i,x in states.items() if discovery and eligible(x)}
+    with lock:
+        chosen=list(order)+[i for i in extra if i in candidates and i not in visible]
+        meta=registry(sorted(candidates|visible))
+    rows=[]
+    for i in (sorted(candidates|visible) if catalog else chosen):
+        x=states.get(i,{'state':'unavailable','attributes':{}})
+        a=x['attributes']
+        area,device,title=meta.get(i,(None,None,None))
+        item=dict(id=i,name=a.get('friendly_name') or i,area=area,device=device,title=title,
+                  kind=a.get('device_class'),fixed=i in visible,selected=i in chosen,
+                  offline=x['state'] in ('unknown','unavailable'))
+        if not catalog:
+            item.update(state=x['state'],unit=a.get('unit_of_measurement') or '',control=i in controls)
+            if i.startswith(('weather.','climate.')):
+                item.update(temp=a.get('current_temperature',a.get('temperature')),tempUnit=a.get('temperature_unit','°C'),humidity=a.get('humidity'))
+        rows.append(item)
+    return dict(rows=rows,discovery=discovery,registry=bool(meta))
 
 class Panel(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
@@ -25,6 +82,27 @@ class Panel(BaseHTTPRequestHandler):
         if not post and route=='/':
             return self.reply(200,Path('index.html').read_bytes(),'text/html; charset=utf-8')
         try:
+            if not post and route=='/dashboard':
+                return self.reply(200,dashboard())
+            if not post and route=='/catalog' and discovery:
+                return self.reply(200,dashboard(True))
+            if post and route=='/select' and discovery and self.headers.get('X-Panel')=='1':
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<32768: return self.reply(400,{})
+                msg=json.loads(self.rfile.read(n))
+                plus,minus=msg.get('add'),msg.get('remove')
+                if not all(isinstance(v,list) and len(v)<=250 and all(isinstance(i,str) for i in v) for v in (plus,minus)):
+                    return self.reply(400,{})
+                allowed={x['entity_id'] for x in api('states') if eligible(x)}
+                if set(plus)-allowed: return self.reply(403,{})
+                with lock:
+                    updated=list(dict.fromkeys(i for i in extra+plus if i not in minus and i not in visible))
+                    if len(updated)>250: return self.reply(400,{})
+                    tmp=selection.with_suffix('.tmp')
+                    tmp.write_text(json.dumps(updated))
+                    tmp.replace(selection)
+                    extra[:]=updated
+                return self.reply(200,{})
             if not post and route=='/states':
                 rows=[]
                 for x in api('states') if visible else []:
@@ -52,6 +130,8 @@ class Panel(BaseHTTPRequestHandler):
     def do_POST(self): self.handle_panel(True)
 if __name__=='__main__':
     options=json.loads(Path('/data/options.json').read_text())
+    discovery=options.get('discovery') is True
+    if discovery and selection.exists(): extra=json.loads(selection.read_text())
     order={key: n for n,key in enumerate(options.get('entities',[]))}
     visible=set(order)
     controls=set(options.get('controls',[])) & visible
