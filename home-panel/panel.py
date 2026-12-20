@@ -18,6 +18,78 @@ metadata={}
 stamp=0
 discovery=False
 extra=[]
+shared=Path('/data/layout.json')
+events=threading.Condition()
+revision=0
+streaming=False
+recent={}
+last_refresh=0
+snapshot_lock=threading.Lock()
+
+def notify_change():
+    global revision
+    with events:
+        revision+=1
+        events.notify_all()
+
+def listen():
+    global streaming,recent,last_refresh
+    from websockets.sync.client import connect
+    while True:
+        try:
+            with connect('ws://supervisor/core/websocket',proxy=None,open_timeout=8,
+                         close_timeout=2,max_size=8*1024*1024) as ws:
+                def receive(): return json.loads(ws.recv(timeout=65))
+                if receive()['type']!='auth_required': raise ValueError()
+                ws.send(json.dumps(dict(type='auth',access_token=os.environ['SUPERVISOR_TOKEN'])))
+                if receive()['type']!='auth_ok': raise ValueError()
+                ws.send(json.dumps(dict(id=1,type='subscribe_events',event_type='state_changed')))
+                if not receive().get('success'): raise ValueError()
+                with snapshot_lock:
+                    recent={x['entity_id']:x for x in api('states') if x['entity_id'] in visible or x['entity_id'] in extra}
+                    last_refresh=time.monotonic()
+                    streaming=True
+                notify_change()
+                while True:
+                    event=receive().get('event',{}).get('data',{})
+                    i=event.get('entity_id')
+                    if i not in visible and i not in extra: continue
+                    with snapshot_lock:
+                        if event.get('new_state'): recent[i]=event['new_state']
+                        else: recent.pop(i,None)
+                    notify_change()
+        except Exception:
+            streaming=False
+            notify_change()
+            time.sleep(10)
+
+def snapshot():
+    global last_refresh,recent
+    with snapshot_lock:
+        if not last_refresh or time.monotonic()-last_refresh>(300 if streaming else 3):
+            recent={x['entity_id']:x for x in api('states') if x['entity_id'] in visible or x['entity_id'] in extra}
+            last_refresh=time.monotonic()
+        return recent.copy()
+
+def clean_layout(obj):
+    allowed=visible|set(extra if discovery else [])
+    if not isinstance(obj,dict): raise ValueError()
+    density=obj.get('density')
+    if density not in (195,241,305): raise ValueError()
+    out={'density':density,'tiles':{}}
+    for key in ('order','fav'):
+        values=obj.get(key)
+        if not isinstance(values,list) or not all(isinstance(i,str) for i in values): raise ValueError()
+        out[key]=list(dict.fromkeys(i for i in values if i in allowed))
+    for i,settings in obj['tiles'].items():
+        if i not in allowed: continue
+        if not isinstance(settings,dict): raise ValueError()
+        name=settings.get('name','')
+        size=settings.get('size','auto')
+        power=settings.get('power','')
+        if not isinstance(name,str) or len(name)>55 or size not in ('auto','small','wide','full'): raise ValueError()
+        out['tiles'][i]={'name':name,'size':size,'power':power if power in allowed or power=='none' else ''}
+    return out
 domains={'weather','vacuum','light','fan','switch','climate','camera','cover','media_player'}
 classes={'temperature','humidity','battery','power','energy','pressure','illuminance','carbon_dioxide','pm25','atmospheric_pressure','water'}
 
@@ -29,9 +101,9 @@ def eligible(x):
     return (d in domains or (d=='sensor' and c in classes) or
             (d=='binary_sensor' and c in ('motion','occupancy','window','door','plug','battery_charging','connectivity')))
 
-def registry(ids):
+def registry(ids,force=False):
     global metadata,stamp
-    if time.monotonic()<stamp: return metadata
+    if not force and time.monotonic()<stamp: return metadata
     if not ids: return {}
     # Only validated object IDs enter the fixed template.
     safe=[i for i in ids if re.fullmatch(r'[a-z_]+\.[a-z0-9_]+',i)]
@@ -48,11 +120,12 @@ def registry(ids):
     return metadata
 
 def dashboard(catalog=False):
-    states={x['entity_id']:x for x in api('states')} if visible or discovery else {}
+    version=revision
+    states={x['entity_id']:x for x in api('states')} if catalog else snapshot() if visible or discovery else {}
     candidates={i for i,x in states.items() if discovery and eligible(x)}
     with lock:
         chosen=list(order)+[i for i in extra if i in candidates and i not in visible]
-        meta=registry(sorted(candidates|visible))
+        meta=registry(sorted(candidates|visible),catalog)
     rows=[]
     for i in (sorted(candidates|visible) if catalog else chosen):
         x=states.get(i,{'state':'unavailable','attributes':{}})
@@ -62,11 +135,12 @@ def dashboard(catalog=False):
                   kind=a.get('device_class'),fixed=i in visible,selected=i in chosen,
                   offline=x['state'] in ('unknown','unavailable'))
         if not catalog:
-            item.update(state=x['state'],unit=a.get('unit_of_measurement') or '',control=i in controls)
+            item.update(state=x['state'],unit=a.get('unit_of_measurement') or '',control=i in controls,
+                        picture=i in pictures,last=x.get('last_changed'))
             if i.startswith(('weather.','climate.')):
                 item.update(temp=a.get('current_temperature',a.get('temperature')),tempUnit=a.get('temperature_unit','°C'),humidity=a.get('humidity'))
         rows.append(item)
-    return dict(rows=rows,discovery=discovery,registry=bool(meta))
+    return dict(rows=rows,discovery=discovery,registry=bool(meta),live=streaming,revision=version)
 
 cache={}
 def history(entity,hours):
@@ -135,12 +209,41 @@ class Panel(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
     def handle_panel(self,post):
+        global last_refresh,stamp
         if self.client_address[0]!='172.30.32.2':
             return self.reply(403,{})
         route = self.path.partition('?')[0]
         if not post and route=='/':
             return self.reply(200,Path('index.html').read_bytes(),'text/html; charset=utf-8')
         try:
+            if not post and route.startswith('/picture/'):
+                entity=route[9:]
+                if entity not in pictures or not re.fullmatch(r'camera\.[a-z0-9_]+',entity):
+                    return self.reply(403,{})
+                req=http.Request('http://supervisor/core/api/camera_proxy/'+entity,
+                    headers={'Authorization':'Bearer '+os.environ['SUPERVISOR_TOKEN']})
+                with http.urlopen(req,timeout=8) as response:
+                    mime=response.headers.get_content_type()
+                    if mime not in ('image/jpeg','image/webp','image/png'): return self.reply(415,{})
+                    body=response.read(8388609)
+                    if len(body)>8388608: return self.reply(413,{})
+                    return self.reply(200,body,mime)
+            if not post and route=='/layout':
+                with lock:
+                    layout=clean_layout(json.loads(shared.read_text())) if shared.exists() else None
+                return self.reply(200,layout)
+            if post and route=='/layout' and self.headers.get('X-Panel')=='1':
+                msg=self.payload(131072)
+                with lock:
+                    tmp=shared.with_suffix('.tmp')
+                    tmp.write_text(json.dumps(clean_layout(msg)))
+                    tmp.replace(shared)
+                return self.reply(200,{'ok':True})
+            if post and route=='/changes' and self.headers.get('X-Panel')=='1':
+                seen=self.payload(128)['revision']
+                with events:
+                    events.wait_for(lambda: revision!=seen,timeout=12 if streaming else 4)
+                return self.reply(200,{'revision':revision})
             if post and route=='/history' and self.headers.get('X-Panel')=='1':
                 msg=self.payload(512)
                 result=history(msg['id'],msg['hours'])
@@ -163,6 +266,9 @@ class Panel(BaseHTTPRequestHandler):
                     tmp.write_text(json.dumps(updated))
                     tmp.replace(selection)
                     extra[:]=updated
+                    stamp=0
+                with snapshot_lock: last_refresh=0
+                notify_change()
                 return self.reply(200,{})
             if not post and route=='/states':
                 rows=[]
@@ -178,9 +284,15 @@ class Panel(BaseHTTPRequestHandler):
                 i=msg['id']
                 domain=i.split('.')[0]
                 action=msg['action']
-                if i not in controls or domain not in ('light','switch','fan') or action not in ('on','off'):
+                commands={'light':{'on':'turn_on','off':'turn_off'},'switch':{'on':'turn_on','off':'turn_off'},
+                          'fan':{'on':'turn_on','off':'turn_off'},
+                          'vacuum':{'start':'start','pause':'pause','dock':'return_to_base'}}
+                if domain=='button' and i.endswith('_wake_on_lan'): commands['button']={'wake':'press'}
+                if i not in controls or action not in commands.get(domain,{}):
                     return self.reply(403,{})
-                api('services/'+domain+'/turn_'+action,json.dumps({'entity_id':i}).encode())
+                api('services/'+domain+'/'+commands[domain][action],json.dumps({'entity_id':i}).encode())
+                with snapshot_lock: last_refresh=0
+                notify_change()
                 return self.reply(200,{})
             self.reply(404,{})
         except ValueError:
@@ -198,4 +310,6 @@ if __name__=='__main__':
     order={key: n for n,key in enumerate(options.get('entities',[]))}
     visible=set(order)
     controls=set(options.get('controls',[])) & visible
+    pictures=set(options.get('pictures',[])) & visible
+    threading.Thread(target=listen,daemon=True).start()
     ThreadingHTTPServer(('0.0.0.0',8099),Panel).serve_forever()

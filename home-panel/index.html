@@ -42,6 +42,34 @@ article .mini{padding:0 6px;font-size:12px;border:0;color:var(--muted);backgroun
 .split .value{flex:1}.sub span{font-weight:550}article select,article input{width:100%;min-width:0;font-size:13px;padding:8px}
 #gridTools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}#gridTools:empty{display:none}
 @media(max-width:610px){main{grid-template-columns:repeat(2,minmax(0,1fr))}article[data-wide=true]{grid-column:span 2}#sort{max-width:28vw}.bar select{max-width:31vw}.bar{gap:5px}.split{gap:7px}.plot{height:48px}#chart strong{font-size:18px}.ring{width:51px;height:51px}.ring:before{width:43px;height:43px}}
+main{grid-auto-flow:row dense}
+body{--accent:#8af0dc}
+body[data-color=blue]{--accent:#9dcaff}body[data-color=amber]{--accent:#ffcf8c}
+body.light[data-color=blue]{--accent:#174f95}body.light[data-color=amber]{--accent:#975002}
+button.active,.primary{background:var(--accent);color:#08222a}body.light button.active,body.light .primary{color:white}
+#prefs .row{padding:10px 0;gap:14px;flex-wrap:wrap;border-bottom:1px solid #ffffff15}
+#prefs p{font-size:14px;line-height:1.55}#prefs label{margin:0;border:0;padding:0}
+#prefs select{max-width:100%}#prefs small,dialog small{color:#c3d0df}
+#prefs button,#prefs select{background:#ffffff0b;border-color:#ffffff20}
+#prefs h3{margin:18px 0 6px;font-size:16px}#prefs .group{display:flex;flex-wrap:wrap;gap:8px}
+#prefsMsg{color:#91efda;min-height:20px}#saver{position:fixed;inset:0;z-index:20;background:#02050a;color:#9badbe;border:0;border-radius:0;width:100%;height:100%;flex-direction:column;cursor:pointer}
+#saver[hidden]{display:none}#saver b{font-size:clamp(64px,15vw,180px);letter-spacing:-.06em;font-weight:350}
+#saver section{flex-direction:column;max-width:90vw;animation:drift 160s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(-3vw,-10vh)}to{transform:translate(3vw,10vh)}}
+.kiosk #settings,.kiosk #theme,.kiosk .star,.kiosk #gridTools{display:none}
+.kiosk #app{max-width:none;padding:15px 3vw}.kiosk header{margin-bottom:12px}
+.kiosk #hero{min-height:135px}.kiosk #hero time{font-size:18px}
+.kiosk article{min-height:155px}
+body.night #app{filter:brightness(.58)}body.night #saver{color:#556575}
+#image img{width:100%;max-height:68vh;object-fit:contain}
+#image .row{margin-bottom:12px}#image{width:min(980px,95vw)}
+article .actions{display:flex;flex-wrap:wrap;gap:5px}
+article .actions button{font-size:13px;padding:8px}
+article small.offline{color:#f4ae75}
+#hero>svg{transition:filter 2s}body.evening #hero>svg{filter:brightness(.6) hue-rotate(26deg)}
+@media(max-width:610px){header{gap:6px}.logo{font-size:14px}.logo svg{width:19px}.logo{gap:4px}header button{padding:7px;min-height:36px}header section{gap:4px}#status{font-size:10px}#settings svg{width:18px}#hero>svg{object-position:center}#prefs .row{gap:7px}article .mini{white-space:normal}#gridTools select{width:100%}}
+@media(max-width:374px){header{justify-content:center}.logo{display:none}}
+@media(prefers-reduced-motion:reduce){#saver section{animation:none}}
 </style>
 <div id="app"><header><section class="logo">Home Panel</section><section><span id="status">Verbinde …</span><button id="theme" title="Darstellung wechseln"></button><button id="kiosk" title="Kiosk"></button><button id="discover" class="primary"><span>Geräte</span></button></section></header>
 <div id="hero">
@@ -56,9 +84,21 @@ article .mini{padding:0 6px;font-size:12px;border:0;color:var(--muted);backgroun
 </svg><div><time></time><h1>Mein Zuhause</h1><div id="summary"></div></div><div id="weather"></div></div>
 <nav></nav><div id="error" role="status"></div>
 <div class="bar"><h2></h2><section class="tools"><select id="room" aria-label="Raum"></select><button id="sort">Sortieren</button></section></div>
-<div id="gridTools"></div><main></main><footer><small>Home Panel 2.0 · Beta 6　<a href="https://github.com/hassio-addons/addon-home-panel" target="_blank" rel="noreferrer">Originalprojekt ↗</a></small></footer></div>
+<div id="gridTools"></div><main></main><footer><small>Home Panel 2.0.0-rc.1 · <span id="transport"></span> · <a href="https://github.com/maxpanpater-lang/addon-home-panel" target="_blank" rel="noreferrer">Projekt ↗</a> · <a href="https://github.com/hassio-addons/addon-home-panel" target="_blank" rel="noreferrer">Originalprojekt ↗</a></small></footer></div>
 <dialog><div class="row"><h2>Geräte entdecken</h2><button id="close">Schließen</button></div><p id="notice"></p><input type="search" placeholder="Name, Raum oder Entität suchen" aria-label="Geräte suchen"><label><input id="more" type="checkbox">Auch Offline-Geräte und Diagnose anzeigen</label><div id="results"></div><div class="bar"><small id="count"></small><button class="primary" id="save">Übernehmen</button></div></dialog>
 <dialog id="chart"><div class="row"><h2></h2><button id="dismiss" aria-label="Verlauf schließen">×</button></div><section></section><strong></strong><div id="curve"></div><div class="row" id="axis"></div><small id="range"></small></dialog>
+<dialog id="prefs"><div class="row"><h2>Einstellungen</h2><button id="leave">Schließen</button></div>
+<h3>Dieses Display</h3>
+<div class="row"><label for="accent">Akzentfarbe</label><select id="accent"><option value="mint">Minze</option><option value="blue">Eisblau</option><option value="amber">Bernstein</option></select></div>
+<div class="row"><label for="idle">Uhr im Kiosk nach</label><select id="idle"><option value="0">Aus</option><option value="1">1 Minute</option><option value="5">5 Minuten</option><option value="15">15 Minuten</option></select><button id="testClock">Uhr testen</button></div>
+<div class="row"><label><input id="night" type="checkbox">Nachts abdunkeln (22–6 Uhr)</label><label><input id="stay" type="checkbox">Im Kiosk starten</label></div>
+<h3>Gemeinsame Vorlage</h3><p>Speichert Reihenfolge, Namen, Breiten, Zuordnungen und Favoriten im Add-on. Alle Panel-Nutzer können die Vorlage laden und überschreiben. Dein Browser behält sein eigenes Layout, bis du eine Vorlage lädst.</p>
+<div class="group"><button id="publish">Vorlage speichern</button><button id="restore">Vorlage laden</button></div>
+<h3>Lokale Sicherung</h3><p>Die Datei enthält die Entitätsnamen und IDs des Layouts. Bewahre sie privat auf.</p>
+<div class="group"><button id="export">Exportieren</button><button id="import">Importieren</button><input id="file" type="file" accept=".json" hidden><button id="undo">Letztes Laden rückgängig</button></div>
+<p id="prefsMsg" role="status"></p><small id="diagnose"></small></dialog>
+<dialog id="image"><div class="row"><h2>Kamerabild</h2><button id="again">Aktualisieren</button><button id="hideImage">Schließen</button></div><img alt="Kamerabild"><p role="status"></p></dialog>
+<button id="saver" hidden aria-label="Zurück zum Panel"><section><b></b><span></span><small>Zum Öffnen antippen</small></section></button>
 <script>
 const $=q=>document.querySelector(q),dialog=$('dialog'),demo=location.protocol==='file:'
 function add(p,tag,t='',cls='',fn){let e=document.createElement(tag);e.className=cls;e.textContent=t;if(fn)e.onclick=fn;p.append(e);return e}
@@ -88,7 +128,7 @@ const names={on:'An',off:'Aus',docked:'Angedockt',cleaning:'Reinigt',returning:'
 const fmt=v=>v!==''&&Number.isFinite(Number(v))?Number(v).toLocaleString('de-DE',{maximumFractionDigits:2}):String(v)
 const value=x=>Object.hasOwn(names,x.state)?names[x.state]:fmt(x.state)
 const categories={'Übersicht':'home','Räume':'expand','Klima':'temperature','Energie':'power','Technik':'pc','Favoriten':'star'}
-const group=x=>['power','energy'].includes(x.kind)?'Energie':['temperature','humidity','weather','climate'].includes(type(x))?'Klima':'Technik'
+const group=x=>watts(x)||['power','energy'].includes(x.kind)?'Energie':['temperature','humidity','weather','climate'].includes(type(x))?'Klima':'Technik'
 function clock(){$('time').textContent=new Date().toLocaleString('de-DE',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}
 function move(id,n){let a=cards().map(x=>x.id),j=a.indexOf(id);if(j<0||n<0||n>=a.length)return;a.splice(j,1);a.splice(n,0,id);order=a;save('hp2order',a);draw()}
 let layout=Object.fromEntries(read('hp6layout')),density=read('hp6density')[0]||241
@@ -213,6 +253,13 @@ function tile(parent,x,n,total){
  if(x.unit==='%'&&!battery&&!x.offline){let m=add(card,'meter');m.max=100;m.value=Number(x.state);m.setAttribute('aria-label',x.name)}
  if(x.temp!=null)add(card,'small',fmt(x.temp)+' '+x.tempUnit+(x.humidity!=null?' · '+x.humidity+' %':''))
  for(let p of x.parts){let r=add(card,'div','','row sub');add(r,'small',pretty(p).replace(x.name,'').trim()||pretty(p));add(r,'span',value(p)+(p.offline?'':' '+p.unit),'readout')}
+ if(x.offline&&x.last)add(card,'small','Seit '+new Date(x.last).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}),'offline')
+ if(!editing&&x.picture&&!x.offline)add(card,'button','Standbild öffnen','',()=>picture(x))
+ if(!editing&&x.control&&!x.offline&&['vacuum','button'].includes(domain(x))){
+  const actions=add(card,'div','','actions')
+  const buttons=domain(x)==='vacuum'?[['start','Start'],['pause','Pause'],['dock','Station']]:x.id.endsWith('_wake_on_lan')?[['wake','Wecken']]:[]
+  for(let [action,title] of buttons)add(actions,'button',title,'',()=>control(x.id,action)).disabled=!online
+ }
  if(!editing&&!demo&&numeric(source)){
   if((watts(source)||page==='Energie')&&(n===undefined||n<12))preview(card,source)
   add(card,'button',watts(source)?'Leistung · Verlauf':'Verlauf','mini',()=>details(source,6))
@@ -263,21 +310,24 @@ async function api(path,body){
  if(!res.ok)throw Error(String(res.status));return res.json()
 }
 async function refresh(){
- if(pending||editing||dialog.open||chart.open||demo)return
+ if(pending||editing||document.querySelector('dialog[open]')||demo||document.hidden)return
  pending=true
  try{
  const next=await api('dashboard')
  if(editing)return
- const changed=!online||JSON.stringify(next)!==JSON.stringify(data)||[...plots.values()].some(p=>Date.now()-p.at>=120000)
+ const changed=!online||JSON.stringify(next.rows)!==JSON.stringify(data.rows)||[...plots.values()].some(p=>Date.now()-p.at>=120000)
  for(let [key,p] of plots)if(Date.now()-p.at>=120000)plots.delete(key)
- data=next;online=true;$('#status').textContent='Verbunden';$('#error').textContent=''
+ data=next;online=true;$('#status').textContent=next.live?'Live':'Verbunden';$('#error').textContent=''
+ $('#transport').textContent=next.live?'WebSocket':'HTTP'
  if(changed)draw()
  }catch{online=false;$('#status').textContent='Offline';$('#error').textContent='Verbindung unterbrochen. Angezeigt werden die letzten Werte.';if(!editing)draw()}
  finally{pending=false}
 }
 async function control(id,action){
- if(!online)return
+ if(!online||operating.has(id))return
+ operating.add(id)
  try{await api('control',{id,action});await refresh()}catch{$('#error').textContent='Schalten fehlgeschlagen.'}
+ finally{operating.delete(id)}
 }
 const results=$('#results'),search=$('input[type=search]'),notice=$('#notice')
 function count(){$('#count').textContent=selected.size+' ausgewählt · '+items.length+' erkannt'}
@@ -321,9 +371,107 @@ document.body.classList.toggle('light',!!read('hpTheme')[0])
 $('#kiosk').onclick=()=>{const k=document.body.classList.toggle('kiosk');$('#kiosk').title=k?'Kiosk beenden':'Kiosk';editing=false;draw()}
 for(let [s,k] of [['.logo','home'],['#theme','theme'],['#kiosk','expand'],['#discover','plus']])icon($(s),k)
 $('#discover').setAttribute('aria-label','Geräte entdecken')
+const prefs=$('#prefs'),saver=$('#saver'),operating=new Set(),sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+let lastTouch=Date.now(),currentImage='',lastUpdate=0
+async function monitor(){
+ while(true){
+  if(document.hidden||editing||document.querySelector('dialog[open]')){await sleep(900);continue}
+  await refresh()
+  if(!online){await sleep(5000);continue}
+  lastUpdate=Date.now()
+  try{await api('changes',{revision:data.revision});await sleep(700)}
+  catch{await sleep(3500)}
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastTouch=Date.now();refresh()}})
+function picture(x){
+ currentImage=x.id
+ $('#image h2').textContent=pretty(x);$('#image').showModal();$('#again').click()
+}
+$('#again').onclick=()=>{
+ const img=$('#image img'),msg=$('#image p')
+ msg.textContent='Lädt …';img.onerror=()=>msg.textContent='Kein Bild verfügbar.'
+ img.onload=()=>msg.textContent='Standbild · '+new Date().toLocaleTimeString('de-DE')
+ img.src='picture/'+encodeURIComponent(currentImage)+'?t='+Date.now()
+}
+$('#hideImage').onclick=()=>$('#image').close()
+$('#image').onclose=()=>{$('#image img').removeAttribute('src');currentImage=''}
+function settings(){
+ const a=read('hpDisplay')
+ $('#accent').value=a[0]||'mint';$('#idle').value=a[1]||'0';$('#night').checked=!!a[2];$('#stay').checked=!!a[3]
+ document.body.dataset.color=$('#accent').value
+}
+function persist(){
+ save('hpDisplay',[$('#accent').value,$('#idle').value,$('#night').checked,$('#stay').checked]);settings();displayTime()
+}
+for(const id of ['accent','idle','night','stay'])$('#'+id).onchange=persist
+function displayTime(){
+ const date=new Date(),dark=date.getHours()>=22||date.getHours()<6
+ document.body.classList.toggle('evening',dark)
+ document.body.classList.toggle('night',dark&&$('#night').checked)
+ const idle=Number($('#idle').value)
+ if(document.body.classList.contains('kiosk')&&idle&&!document.querySelector('dialog[open]')&&Date.now()-lastTouch>=idle*60000)saver.hidden=false
+ $('#saver b').textContent=date.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
+ $('#saver span').textContent=date.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})
+}
+function touch(){lastTouch=Date.now()}
+for(const evt of ['pointerdown','keydown','wheel','touchstart'])document.addEventListener(evt,touch,{passive:true})
+saver.onclick=()=>{touch();saver.hidden=true}
+$('#testClock').onclick=()=>{prefs.close();displayTime();saver.hidden=false;saver.focus()}
+settings();displayTime();setInterval(displayTime,5000)
+if($('#stay').checked){document.body.classList.add('kiosk');$('#kiosk').title='Kiosk beenden'}
+const setup=add($('header section:last-child'),'button','','',()=>{
+ $('#prefsMsg').textContent=''
+ $('#diagnose').textContent=(online?(data.live?'WebSocket aktiv':'HTTP-Aktualisierung'):'Offline')+' · '+data.rows.length+' Entitäten · '+data.rows.filter(x=>x.control).length+' Schaltfreigaben · '+data.rows.filter(x=>x.picture).length+' Kamerafreigaben'
+ $('#undo').disabled=!read('hpPrevious').length
+ prefs.showModal()
+})
+setup.id='settings';setup.title='Einstellungen';setup.setAttribute('aria-label','Einstellungen')
+paths.settings='M3 6h5m4 0h9M3 18h10m4 0h4M10 4a2 2 0 1 1 0 4 2 2 0 1 1 0-4M15 16a2 2 0 1 1 0 4 2 2 0 1 1 0-4'
+icon(setup,'settings')
+$('#leave').onclick=()=>prefs.close()
+function snapshot(){
+ const ids=new Set(data.rows.map(x=>x.id))
+ return {density:Number(density),order:order.filter(id=>ids.has(id)),fav:fav.filter(id=>ids.has(id)),tiles:Object.fromEntries(Object.entries(layout).filter(([id])=>ids.has(id)))}
+}
+function applyLayout(obj){
+ if(!obj||![195,241,305].includes(obj.density)||!Array.isArray(obj.order)||!Array.isArray(obj.fav)||!obj.tiles||typeof obj.tiles!=='object')throw Error()
+ const ids=new Set(data.rows.map(x=>x.id)),next={}
+ for(const [id,t] of Object.entries(obj.tiles)){
+  if(!ids.has(id))continue
+  if(typeof t!=='object'||!t||!['auto','small','wide','full'].includes(t.size||'auto')||typeof (t.name??'')!=='string')throw Error()
+  next[id]={name:(t.name||'').slice(0,55),size:t.size||'auto',power:ids.has(t.power)||t.power==='none'?t.power:''}
+ }
+ save('hpPrevious',[snapshot()]);$('#undo').disabled=false
+ layout=next;density=obj.density;order=[...new Set(obj.order.filter(i=>ids.has(i)))];fav=[...new Set(obj.fav.filter(i=>ids.has(i)))]
+ save('hp6layout',Object.entries(layout));save('hp6density',[density]);save('hp2order',order);save('hp2fav',fav)
+ draw();$('#prefsMsg').textContent='Layout in diesem Browser übernommen.'
+}
+$('#publish').onclick=async()=>{
+ if(!online)return
+ try{
+ if(await api('layout')&&!confirm('Gemeinsame Vorlage für alle Benutzer ersetzen?'))return
+ await api('layout',snapshot());$('#prefsMsg').textContent='Vorlage im Add-on gespeichert.'
+ }catch{$('#prefsMsg').textContent='Vorlage konnte nicht gespeichert werden.'}
+}
+$('#restore').onclick=async()=>{
+ try{const obj=await api('layout');if(obj)applyLayout(obj);else $('#prefsMsg').textContent='Noch keine Vorlage gespeichert.'}
+ catch{$('#prefsMsg').textContent='Laden fehlgeschlagen.'}
+}
+$('#undo').onclick=()=>applyLayout(read('hpPrevious')[0])
+$('#export').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}))
+ const a=document.createElement('a');a.href=url;a.download='home-panel-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+$('#import').onclick=()=>$('#file').click()
+$('#file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ try{if(f.size>131072)throw Error();applyLayout(JSON.parse(await f.text()))}
+ catch{$('#prefsMsg').textContent='Ungültige Layoutdatei.'}finally{e.target.value=''}
+}
 clock();setInterval(clock,10000)
 if(demo){
  data.rows=[['weather.home','Wetter','cloudy',''],['light.room','Licht','on',''],['sensor.room','Temperatur','21.5','°C','temperature'],['vacuum.bot','Roboter','docked',''],['sensor.bat','Akku','78','%','battery']].map(([id,name,state,unit,kind])=>({id,name,state,unit,kind,area:'Wohnzimmer'}))
  $('#status').textContent='Demo';draw()
-}else{refresh();setInterval(refresh,5000)}
+}else{monitor()}
 </script></html>
