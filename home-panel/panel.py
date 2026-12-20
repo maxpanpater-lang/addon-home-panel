@@ -21,18 +21,20 @@ class Panel(BaseHTTPRequestHandler):
     def handle_panel(self,post):
         if self.client_address[0]!='172.30.32.2':
             return self.reply(403,{})
-        if not post and self.path=='/':
+        route = self.path.partition('?')[0]
+        if not post and route=='/':
             return self.reply(200,Path('index.html').read_bytes(),'text/html; charset=utf-8')
         try:
-            if not post and self.path=='/states':
+            if not post and route=='/states':
                 rows=[]
                 for x in api('states') if visible else []:
                     i=x['entity_id']
                     if i not in visible: continue
                     a=x['attributes']
                     rows.append([i,a.get('friendly_name') or i,x['state'],a.get('unit_of_measurement',''),i in controls])
+                rows.sort(key=lambda row: order[row[0]])
                 return self.reply(200,rows)
-            if post and self.path=='/control' and self.headers.get('X-Panel')=='1':
+            if post and route=='/control' and self.headers.get('X-Panel')=='1':
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<n<512: return self.reply(400,{})
                 msg=json.loads(self.rfile.read(n))
@@ -50,6 +52,7 @@ class Panel(BaseHTTPRequestHandler):
     def do_POST(self): self.handle_panel(True)
 if __name__=='__main__':
     options=json.loads(Path('/data/options.json').read_text())
-    visible=set(options.get('entities',[]))
+    order={key: n for n,key in enumerate(options.get('entities',[]))}
+    visible=set(order)
     controls=set(options.get('controls',[])) & visible
     ThreadingHTTPServer(('0.0.0.0',8099),Panel).serve_forever()

@@ -1,6 +1,6 @@
 ---
 name: Home Panel 2.0 Community
-version: "2.0.0-beta.1"
+version: "2.0.0-beta.2"
 slug: home_panel_community
 description: A web frontend for controlling the home
 arch:

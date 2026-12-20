@@ -1,19 +1,33 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Home Panel 2.0</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1130px;padding:4vw;color:#f4f6fb;background:radial-gradient(ellipse at 90% 0%,#224647,transparent 58%),#10151f;min-height:100vh;font:16px system-ui}header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #ffffff20;padding-bottom:24px}small,a,time{color:#afbfcb}h1{font-size:clamp(34px,6vw,65px);letter-spacing:-.05em;margin:40px 0 2px}nav{margin:30px 0 20px}button,article{background:#ffffff0b;color:inherit;border:1px solid #ffffff18;border-radius:22px;padding:20px;overflow-wrap:anywhere}button{font:inherit;cursor:pointer;padding:10px 15px}button:hover{border-color:#9bedd8}.active{background:#aaf3d9;color:#10271f}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:14px}article{display:flex;flex-direction:column;gap:16px;min-height:162px;background:linear-gradient(130deg,#ffffff10,#ffffff04)}article.on{background:linear-gradient(130deg,#28534b,#1a3538)}section{justify-content:space-between;margin-top:auto}strong{font-size:25px;font-weight:500}small{font-size:13px}footer{margin-top:42px;font-size:13px}#status{color:#acf3d8}#msg{color:#ffc795}button:disabled{opacity:.5} @media(max-width:550px){main{grid-template-columns:1fr 1fr;gap:9px}article{padding:14px}button{font-size:14px;padding:10px}strong{font-size:20px}body{padding-top:25px}}
+article{backdrop-filter:blur(18px);transition:background .3s;min-width:0}article.on small:before{content:'● ';color:#9ffbd2;animation:pulse 2.5s infinite}body.kiosk footer,body.kiosk h1,body.kiosk nav{display:none}body.kiosk main{margin-top:24px}header{margin-bottom:16px}article[draggable=true]{cursor:grab}article.over{border-color:#9ffbd2}@keyframes pulse{50%{opacity:.42}}@media(prefers-reduced-motion:reduce){*,:before{animation:none!important;transition:none!important}}
 </style>
-<header><b>⌂　Home Panel <small>2.0</small></b><small id="status"></small></header>
-<h1>Mein Zuhause</h1><time></time>
+<header><b>⌂　Home Panel <small>2.0</small></b><small id="status"></small><button id="mode">Kiosk</button></header>
+<h1>Home Panel · Test</h1><time></time>
 <nav></nav><div id="msg" role="status"></div><main></main>
 <footer><a href="https://github.com/hassio-addons/addon-home-panel/tree/367ed2e3979acbea12ecdd042ae687d40dc5c5bc" target="_blank" rel="noopener noreferrer">Originalprojekt auf GitHub ↗</a></footer>
 <script>
 const $=s=>document.querySelector(s), demo=location.protocol==='file:',labels=['Alle','Steuerung','Messwerte','Favoriten'];
-let rows=[],filter=0,busy=false,favs=[];
+let rows=[],filter=0,editing=false,drag=null,order=[],favs=[];
 try{favs=JSON.parse(localStorage.hp2fav||'[]')}catch{}
+try{order=JSON.parse(localStorage.hp2order||'[]').filter(x=>typeof x==='string')}catch{order=[]}
+if(!Array.isArray(favs))favs=[]
+$('#mode').onclick=()=>{const k=document.body.classList.toggle('kiosk');$('#mode').textContent=k?'Kiosk beenden':'Kiosk';editing=false;draw()}
+function move(id,to){
+ const ids=rows.map(r=>r[0]),from=ids.indexOf(id)
+ if(from<0||to<0||to>=ids.length)return
+ ids.splice(from,1);ids.splice(to,0,id);order=ids
+ try{localStorage.hp2order=JSON.stringify(ids)}catch{$('#msg').textContent='Reihenfolge nur für diese Sitzung gespeichert.'}
+ draw()
+}
 function add(parent,tag,text,fn,cls=''){let e=document.createElement(tag);e.textContent=text;e.className=cls;if(fn)e.onclick=fn;parent.append(e);return e}
 function draw(){
  const main=$('main');main.replaceChildren();$('nav').replaceChildren()
- labels.forEach((v,k)=>add($('nav'),'button',v,()=>{filter=k;draw()},k===filter?'active':''))
+ labels.forEach((v,k)=>add($('nav'),'button',v,()=>{filter=k;editing=false;draw()},k===filter?'active':''))
+ add($('nav'),'button',editing?'Fertig':'Sortieren',()=>{editing=!editing;filter=0;draw()},editing?'active':'')
+ const rank=id=>order.includes(id)?order.indexOf(id):Infinity
+ rows.sort((a,b)=>rank(a[0])-rank(b[0]))
  for(const [id,name,state,unit,allowed] of rows){
  let control=allowed&&/^(light|fan|switch)\./.test(id),fav=favs.includes(id)
  if(![true,control,!control,fav][filter])continue
@@ -23,25 +37,47 @@ function draw(){
  let star=add(head,'button',fav?'★':'☆',()=>{favs=fav?favs.filter(x=>x!==id):[...favs,id];try{localStorage.hp2fav=JSON.stringify(favs)}catch{}draw()})
  star.setAttribute('aria-label','Favorit '+name);star.setAttribute('aria-pressed',fav)
  add(card,'b',name)
+ if(editing){
+  const n=rows.findIndex(x=>x[0]===id)
+  card.draggable=true
+  card.ondragstart=e=>{drag=id;e.dataTransfer.setData('text/plain',id)}
+  card.ondragover=e=>{e.preventDefault();card.classList.add('over')}
+  card.ondragleave=()=>card.classList.remove('over')
+  card.ondrop=e=>{e.preventDefault();move(drag,n);drag=null}
+  card.ondragend=()=>{drag=null}
+  const tools=add(card,'section','')
+  add(tools,'button','←',()=>move(id,n-1)).disabled=n===0
+  add(tools,'button','→',()=>move(id,n+1)).disabled=n===rows.length-1
+ }
  let line=add(card,'section','')
- add(line,'strong',({on:'An',off:'Aus',unknown:'Unbekannt',unavailable:'Offline'}[state]||state)+' '+(unit||''))
- if(control&&['on','off'].includes(state))add(line,'button',state==='on'?'Aus':'An',()=>sync(id,state==='on'?'off':'on'))
+ add(line,'strong',({docked:'Angedockt',cleaning:'Reinigt',charging:'Lädt',cloudy:'Bewölkt',sunny:'Sonnig',rainy:'Regen',on:'An',off:'Aus',unknown:'Unbekannt',unavailable:'Offline'}[state]||state)+' '+(unit||''))
+ if(!editing&&control&&['on','off'].includes(state))add(line,'button',state==='on'?'Aus':'An',()=>sync(id,state==='on'?'off':'on'))
  }
  if(!main.children.length)add(main,'p',rows.length?'Keine passenden Geräte.': 'In den App-Optionen unter entities gültige Entity-IDs eintragen und neu starten.')
 }
-async function sync(id,action){
- if(busy)return;busy=true
+let pending=null
+function sync(id,action){
+ if(editing)return
+ if(pending){
+  if(id)return pending.then(()=>sync(id,action))
+  return pending
+ }
+ pending=refresh(id,action).finally(()=>{pending=null})
+ return pending
+}
+async function refresh(id,action){
  try{
  if(demo){if(id)rows.find(x=>x[0]===id)[2]=action}
  else{
- if(id){const r=await fetch('control',{method:'POST',headers:{'X-Panel':'1','Content-Type':'application/json'},body:JSON.stringify({id,action})});if(!r.ok)throw Error()}
- const res=await fetch('states');if(!res.ok)throw Error()
+ if(id){const r=await fetch('control',{method:'POST',signal:AbortSignal.timeout(12000),headers:{'X-Panel':'1','Content-Type':'application/json'},body:JSON.stringify({id,action})});if(!r.ok)throw Error()}
+ const res=await fetch('states',{signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error()
  const data=await res.json();if(!Array.isArray(data))throw Error()
+ if(editing)return
  if(!id&&JSON.stringify(data)===JSON.stringify(rows)&&$('#status').textContent==='Verbunden')return
  rows=data}
  $('#status').textContent=demo?'Vorschau · Beispieldaten':'Verbunden';$('#msg').textContent='';draw()
- }catch{$('#status').textContent='Keine Verbindung';$('#msg').textContent='Anfrage fehlgeschlagen. Daten werden erneut abgerufen.';$('main').replaceChildren()}
- finally{busy=false}
+ }catch{$('#status').textContent='Keine Verbindung';$('#msg').textContent='Anfrage fehlgeschlagen. Daten werden erneut abgerufen.';if(!editing)$('main').replaceChildren()}
+
 }
 function clock(){$('time').textContent=new Date().toLocaleString('de-DE',{dateStyle:'full',timeStyle:'short'})}
 clock();setInterval(clock,10000)
