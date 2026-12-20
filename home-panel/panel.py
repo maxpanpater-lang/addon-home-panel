@@ -1,6 +1,10 @@
 import os,json,urllib.request as http
 import re,time,threading
 import math
+import radar,advisor
+options={}
+landscape='hills'
+south=False
 from datetime import datetime,timezone
 from urllib.parse import urlencode
 from pathlib import Path
@@ -46,7 +50,7 @@ def listen():
                 ws.send(json.dumps(dict(id=1,type='subscribe_events',event_type='state_changed')))
                 if not receive().get('success'): raise ValueError()
                 with snapshot_lock:
-                    recent={x['entity_id']:x for x in api('states') if x['entity_id'] in visible or x['entity_id'] in extra}
+                    recent={x['entity_id']:x for x in api('states') if x['entity_id'] in visible or x['entity_id'] in extra or (discovery and x['entity_id']=='sun.sun')}
                     last_refresh=time.monotonic()
                     streaming=True
                 notify_change()
@@ -57,7 +61,7 @@ def listen():
                         if not ws.ping().wait(8): raise ConnectionError()
                         continue
                     i=event.get('entity_id')
-                    if i not in visible and i not in extra: continue
+                    if i not in visible and i not in extra and not (discovery and i=='sun.sun'): continue
                     with snapshot_lock:
                         if event.get('new_state'): recent[i]=event['new_state']
                         else: recent.pop(i,None)
@@ -71,7 +75,7 @@ def snapshot():
     global last_refresh,recent
     with snapshot_lock:
         if not last_refresh or time.monotonic()-last_refresh>(300 if streaming else 3):
-            recent={x['entity_id']:x for x in api('states') if x['entity_id'] in visible or x['entity_id'] in extra}
+            recent={x['entity_id']:x for x in api('states') if x['entity_id'] in visible or x['entity_id'] in extra or (discovery and x['entity_id']=='sun.sun')}
             last_refresh=time.monotonic()
         return recent.copy()
 
@@ -93,8 +97,15 @@ def clean_layout(obj):
         power=settings.get('power','')
         if not isinstance(name,str) or len(name)>55 or size not in ('auto','small','wide','full'): raise ValueError()
         out['tiles'][i]={'name':name,'size':size,'power':power if power in allowed or power=='none' else ''}
+    board=obj.get('board',{})
+    if isinstance(board,dict) and board.get('mode') in ('free','fine','fixed'):
+        frames={}
+        for i,f in board.get('frames',{}).items():
+            if i in allowed and isinstance(f,dict) and all(type(f.get(k)) in (int,float) and 0<=f[k]<=50000 for k in ('x','y','w','h','z')):
+                frames[i]={k:f[k] for k in ('x','y','w','h','z')}
+        out['board']=dict(mode=board['mode'],frames=frames,hidden=[i for i in board.get('hidden',[]) if i in allowed],widgets=[],shared=True)
     return out
-domains={'weather','vacuum','light','fan','switch','climate','camera','cover','media_player'}
+domains={'weather','vacuum','light','fan','switch','climate','camera','cover','media_player','update'}
 classes={'temperature','humidity','battery','power','energy','pressure','illuminance','carbon_dioxide','pm25','atmospheric_pressure','water'}
 
 def eligible(x):
@@ -103,7 +114,8 @@ def eligible(x):
     d=i.split('.')[0]
     c=x['attributes'].get('device_class')
     return (d in domains or (d=='sensor' and c in classes) or
-            (d=='binary_sensor' and c in ('motion','occupancy','window','door','plug','battery_charging','connectivity')))
+            (d=='sensor' and re.search(r'_(filter_remaining|cleaning_time|cleaning_area|filter_life|cpu_usage|gpu_usage|ram_usage)$',i)) or
+            (d=='binary_sensor' and c in ('motion','occupancy','window','door','plug','battery_charging','connectivity','problem','smoke','moisture','safety')))
 
 def registry(ids,force=False):
     global metadata,stamp
@@ -144,7 +156,12 @@ def dashboard(catalog=False):
             if i.startswith(('weather.','climate.')):
                 item.update(temp=a.get('current_temperature',a.get('temperature')),tempUnit=a.get('temperature_unit','°C'),humidity=a.get('humidity'))
         rows.append(item)
-    return dict(rows=rows,discovery=discovery,registry=bool(meta),live=streaming,revision=version)
+    if catalog:
+        for item in rows:
+            item['available_update']=item['id'].startswith('update.') and states.get(item['id'],{}).get('state')=='on'
+    solar=states.get('sun.sun',{}).get('attributes',{}) if discovery else {}
+    return dict(rows=rows,landscape=landscape,south=south,solar={k:solar[k] for k in ('azimuth','elevation') if isinstance(solar.get(k),(float,int))},
+                providers=list(advisor.providers(options)),models=advisor.providers(options),sun=states.get('sun.sun',{}).get('state') if discovery else None,discovery=discovery,registry=bool(meta),live=streaming,revision=version)
 
 cache={}
 def history(entity,hours):
@@ -222,6 +239,12 @@ class Panel(BaseHTTPRequestHandler):
         if not post and route=='/':
             return self.reply(200,Path('index.html').read_bytes(),'text/html; charset=utf-8')
         try:
+            if post and route=='/recommend' and self.headers.get('X-Panel')=='1':
+                msg=self.payload(65536)
+                rows=[] if msg.get('action') in ('test','models') else dashboard()['rows']
+                return self.reply(*advisor.recommend(msg,rows,options))
+            if post and route=='/flights' and self.headers.get('X-Panel')=='1':
+                return self.reply(*radar.lookup(self.payload(512),api))
             if not post and route.startswith('/picture/'):
                 entity=route[9:]
                 if entity not in pictures or not re.fullmatch(r'camera\.[a-z0-9_]+',entity):
@@ -302,16 +325,25 @@ class Panel(BaseHTTPRequestHandler):
                 return self.reply(200,{})
             self.reply(404,{})
         except (ValueError,TypeError,KeyError,AttributeError):
-            self.reply(400,{'error':'Ungültige Anfrage'})
+            self.reply(400,{'error':'Invalid request'})
         except PermissionError:
-            self.reply(507,{'error':'Speicher nicht beschreibbar'})
+            self.reply(507,{'error':'Storage unavailable'})
         except Exception:
-            self.reply(502,{'error':'Anfrage fehlgeschlagen'})
+            self.reply(502,{'error':'Request failed'})
     def do_GET(self): self.handle_panel(False)
     def do_POST(self): self.handle_panel(True)
 if __name__=='__main__':
     options=json.loads(Path('/data/options.json').read_text())
     discovery=options.get('discovery') is True
+    if discovery:
+        try:
+            geo=api('config')
+            elevation=float(geo['elevation'])
+            south=float(geo['latitude'])<0
+            latitude=abs(float(geo['latitude']))
+            landscape='hills' if elevation>500 or latitude>65 else 'beach' if elevation<20 and latitude<35 else 'field'
+            del geo
+        except Exception: pass
     if discovery and selection.exists(): extra=json.loads(selection.read_text())
     order={key: n for n,key in enumerate(options.get('entities',[]))}
     visible=set(order)

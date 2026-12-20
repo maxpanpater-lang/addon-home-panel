@@ -1,8 +1,9 @@
 ---
-name: Home Panel 2.0 Community
-version: "2.0.0"
+name: Home Panel Community
+version: "2.1.0"
 slug: home_panel_community
 description: Local dashboard with room and device discovery
+url: https://github.com/maxpanpater-lang/addon-home-panel
 arch:
   - aarch64
   - amd64
@@ -18,6 +19,10 @@ options:
   entities: []
   controls: []
 schema:
+  ollama_url: str?
+  ollama_model: str?
+  openai_key: password?
+  openai_model: str?
   pictures:
     - str
   discovery: bool?
