@@ -51,7 +51,11 @@ def listen():
                     streaming=True
                 notify_change()
                 while True:
-                    event=receive().get('event',{}).get('data',{})
+                    try:
+                        event=receive().get('event',{}).get('data',{})
+                    except TimeoutError:
+                        if not ws.ping().wait(8): raise ConnectionError()
+                        continue
                     i=event.get('entity_id')
                     if i not in visible and i not in extra: continue
                     with snapshot_lock:
@@ -198,7 +202,9 @@ class Panel(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<limit: raise ValueError()
             raw=self.rfile.read(n)
-        return json.loads(raw)
+        obj=json.loads(raw)
+        if not isinstance(obj,dict): raise ValueError()
+        return obj
     def log_message(self,*args): pass
     def reply(self,status,data,mime='application/json'):
         raw=data if isinstance(data,bytes) else json.dumps(data).encode()
@@ -295,7 +301,7 @@ class Panel(BaseHTTPRequestHandler):
                 notify_change()
                 return self.reply(200,{})
             self.reply(404,{})
-        except ValueError:
+        except (ValueError,TypeError,KeyError,AttributeError):
             self.reply(400,{'error':'Ungültige Anfrage'})
         except PermissionError:
             self.reply(507,{'error':'Speicher nicht beschreibbar'})

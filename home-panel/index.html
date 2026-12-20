@@ -84,7 +84,7 @@ article small.offline{color:#f4ae75}
 </svg><div><time></time><h1>Mein Zuhause</h1><div id="summary"></div></div><div id="weather"></div></div>
 <nav></nav><div id="error" role="status"></div>
 <div class="bar"><h2></h2><section class="tools"><select id="room" aria-label="Raum"></select><button id="sort">Sortieren</button></section></div>
-<div id="gridTools"></div><main></main><footer><small>Home Panel 2.0.0-rc.1 · <span id="transport"></span> · <a href="https://github.com/maxpanpater-lang/addon-home-panel" target="_blank" rel="noreferrer">Projekt ↗</a> · <a href="https://github.com/hassio-addons/addon-home-panel" target="_blank" rel="noreferrer">Originalprojekt ↗</a></small></footer></div>
+<div id="gridTools"></div><main></main><footer><small>Home Panel 2.0.0 · <span id="transport"></span> · <a href="https://github.com/maxpanpater-lang/addon-home-panel" target="_blank" rel="noreferrer">Projekt ↗</a> · <a href="https://github.com/hassio-addons/addon-home-panel" target="_blank" rel="noreferrer">Originalprojekt ↗</a></small></footer></div>
 <dialog><div class="row"><h2>Geräte entdecken</h2><button id="close">Schließen</button></div><p id="notice"></p><input type="search" placeholder="Name, Raum oder Entität suchen" aria-label="Geräte suchen"><label><input id="more" type="checkbox">Auch Offline-Geräte und Diagnose anzeigen</label><div id="results"></div><div class="bar"><small id="count"></small><button class="primary" id="save">Übernehmen</button></div></dialog>
 <dialog id="chart"><div class="row"><h2></h2><button id="dismiss" aria-label="Verlauf schließen">×</button></div><section></section><strong></strong><div id="curve"></div><div class="row" id="axis"></div><small id="range"></small></dialog>
 <dialog id="prefs"><div class="row"><h2>Einstellungen</h2><button id="leave">Schließen</button></div>
@@ -320,7 +320,7 @@ async function refresh(){
  data=next;online=true;$('#status').textContent=next.live?'Live':'Verbunden';$('#error').textContent=''
  $('#transport').textContent=next.live?'WebSocket':'HTTP'
  if(changed)draw()
- }catch{online=false;$('#status').textContent='Offline';$('#error').textContent='Verbindung unterbrochen. Angezeigt werden die letzten Werte.';if(!editing)draw()}
+ }catch{online=false;$('#status').textContent='Offline';$('#transport').textContent='Offline';$('#error').textContent='Verbindung unterbrochen. Angezeigt werden die letzten Werte.';if(!editing)draw()}
  finally{pending=false}
 }
 async function control(id,action){
@@ -372,13 +372,12 @@ $('#kiosk').onclick=()=>{const k=document.body.classList.toggle('kiosk');$('#kio
 for(let [s,k] of [['.logo','home'],['#theme','theme'],['#kiosk','expand'],['#discover','plus']])icon($(s),k)
 $('#discover').setAttribute('aria-label','Geräte entdecken')
 const prefs=$('#prefs'),saver=$('#saver'),operating=new Set(),sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-let lastTouch=Date.now(),currentImage='',lastUpdate=0
+let lastTouch=Date.now(),currentImage=''
 async function monitor(){
  while(true){
   if(document.hidden||editing||document.querySelector('dialog[open]')){await sleep(900);continue}
   await refresh()
   if(!online){await sleep(5000);continue}
-  lastUpdate=Date.now()
   try{await api('changes',{revision:data.revision});await sleep(700)}
   catch{await sleep(3500)}
  }
@@ -423,6 +422,7 @@ if($('#stay').checked){document.body.classList.add('kiosk');$('#kiosk').title='K
 const setup=add($('header section:last-child'),'button','','',()=>{
  $('#prefsMsg').textContent=''
  $('#diagnose').textContent=(online?(data.live?'WebSocket aktiv':'HTTP-Aktualisierung'):'Offline')+' · '+data.rows.length+' Entitäten · '+data.rows.filter(x=>x.control).length+' Schaltfreigaben · '+data.rows.filter(x=>x.picture).length+' Kamerafreigaben'
+ for(const name of ['publish','restore','import','export'])$('#'+name).disabled=!online
  $('#undo').disabled=!read('hpPrevious').length
  prefs.showModal()
 })

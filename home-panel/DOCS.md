@@ -1,145 +1,36 @@
-# Home Assistant Community Add-on: Home Panel
+# Home Panel 2.0.0 Community
 
-A web frontend for controlling the home. Integrates with
-[Home Assistant][hass] as an alternative / additional frontend. Uses a
-customisable and themeable card based UI which can be used on a touch screen.
+Ein lokales Dashboard für Home Assistant mit Raumansicht, Geräteauswahl, Verlaufskurven und Kiosk-Modus. Die App läuft über Ingress auf amd64 und aarch64. Sie ändert keine bestehenden Home-Assistant-Dashboards.
 
 ## Installation
 
-The installation of this add-on is pretty straightforward and not different in
-comparison to installing any other Home Assistant add-on.
+1. Im App-Store von Home Assistant unter **Repositorys** die Adresse `https://github.com/maxpanpater-lang/addon-home-panel` hinzufügen.
+2. **Home Panel 2.0 Community** installieren. Der Supervisor baut das Image lokal. Für den Build braucht er Zugang zu Docker Hub und PyPI.
+3. In der Konfiguration feste Entitäten eintragen oder die Geräteerkennung für vertrauenswürdige Nutzer aktivieren. Speichern und die App starten. Nach Optionsänderungen die App neu starten.
+4. Über **Benutzeroberfläche öffnen** das Panel aufrufen. Optional die Verknüpfung in der Seitenleiste einschalten.
 
-1. Click the Home Assistant My button below to open the add-on on your Home
-   Assistant instance.
+## Zugriff
 
-   [![Open this add-on in your Home Assistant instance.][addon-badge]][addon]
-
-1. Click the "Install" button to install the add-on.
-1. Configure the "Home Panel" add-on. (See below)
-1. Start the "Home Panel" add-on.
-1. Check the logs of the "Home Panel" add-on to see it in action.
-1. Click "Open Web UI".
-1. Create a new account.
-1. Once logged in, log into Home Assistant via the sidebar.
-1. Please see [here][config] for how to configure Home Panel.
-
-## Configuration
-
-**Note**: _Remember to restart the add-on when the configuration is changed._
-
-Example add-on configuration:
+Alle Personen mit Panel-Zugang teilen dieselben Freigaben, die Geräteauswahl und eine gemeinsame Layoutvorlage. Es gibt keine getrennten Benutzerrollen im Panel. Zugriff nur vertrauenswürdigen Personen gewähren. Für die HA-API verwendet der Dienst das Supervisor-Token serverseitig. Manuelle Zugangsdaten sind nicht erforderlich.
 
 ```yaml
-log_level: info
-ssl: true
-certfile: fullchain.pem
-keyfile: privkey.pem
+discovery: false
+entities: []
+controls: []
+pictures: []
 ```
 
-### Option: `log_level`
+- **entities** bestimmt die festen Entitäten. Die Liste bleibt bei Änderungen im Gerätedialog erhalten.
+- **discovery** erlaubt allen Panel-Nutzern, Namen, IDs, Räume und Verfügbarkeit unterstützter Entitäten zu sehen. Über **Geräte** lassen sich bis zu 250 zusätzliche Entitäten für alle auswählen. Bei deaktivierter Erkennung blendet die App diese Auswahl aus.
+- **controls** erlaubt nur explizit aufgeführte feste Entitäten. Licht, Schalter und Ventilatoren unterstützen Ein und Aus. Saugroboter unterstützen je nach Integration Start, Pause und Rückkehr. Für Wake-on-LAN muss die feste Button-ID auf `_wake_on_lan` enden. Bei einem Upgrade bestehende Freigaben vorab prüfen.
+- **pictures** erlaubt Standbilder fester Kamera-Entitäten auf Abruf. Es gibt keinen Videostream. Ohne Freigabe zeigt die Kachel nur den Zustand.
 
-The `log_level` option controls the level of log output by the addon and can
-be changed to be more or less verbose, which might be useful when you are
-dealing with an unknown issue. Possible values are:
+## Bedienung
 
-- `trace`: Show every detail, like all called internal functions.
-- `debug`: Shows detailed debug information.
-- `info`: Normal (usually) interesting events.
-- `warning`: Exceptional occurrences that are not errors.
-- `error`: Runtime errors that do not require immediate action.
-- `fatal`: Something went terribly wrong. Add-on becomes unusable.
+**Layout** öffnet die Bearbeitung. Per Ziehen oder Pfeiltasten die Reihenfolge ändern, Anzeigenamen und Kachelbreite anpassen. Bei PC-Kacheln den Leistungssensor überprüfen. Eine automatische Zuordnung nach Namen kann ungenau sein. CPU- und GPU-Daten benötigen passende Sensoren in Home Assistant.
 
-Please note that each level automatically includes log messages from a
-more severe level, e.g., `debug` also shows `info` messages. By default,
-the `log_level` is set to `info`, which is the recommended setting unless
-you are troubleshooting.
+**Einstellungen** speichert eine gemeinsame Vorlage im Add-on. Auf weiteren Geräten die Vorlage bewusst laden. Die lokale Auswahl von Akzentfarbe, Nachtmodus und Kiosk bleibt gerätespezifisch. Der JSON-Export enthält private Entitäts-IDs und Namen. Exportdateien privat aufbewahren. Vor einem Update ein App-Backup erstellen. Bei Problemen die letzte funktionierende Version aus dem Backup wiederherstellen und die Oberfläche neu laden.
 
-### Option: `ssl`
+**Kiosk** reduziert die Bedienelemente im Panel. Die Home-Assistant-Navigation, die Bildschirmsperre und der Ruhezustand des Geräts bleiben unter Kontrolle des Browsers und des Betriebssystems. Eine bewegte Uhr lässt sich nach 1, 5 oder 15 Minuten einblenden. Antippen führt zurück. Der Nachtmodus dimmt das Panel von 22 bis 6 Uhr nach Gerätezeit.
 
-Enables/Disables SSL (HTTPS) on the app. Set it `true` to enable it,
-`false` otherwise.
-
-### Option: `certfile`
-
-The certificate file to use for SSL.
-
-**Note**: _The file MUST be stored in `/ssl/`, which is the default_
-
-### Option: `keyfile`
-
-The private key file to use for SSL.
-
-**Note**: _The file MUST be stored in `/ssl/`, which is the default_
-
-## Changelog & Releases
-
-This repository keeps a change log using [GitHub's releases][releases]
-functionality.
-
-Releases are based on [Semantic Versioning][semver], and use the format
-of `MAJOR.MINOR.PATCH`. In a nutshell, the version will be incremented
-based on the following:
-
-- `MAJOR`: Incompatible or major changes.
-- `MINOR`: Backwards-compatible new features and enhancements.
-- `PATCH`: Backwards-compatible bugfixes and package updates.
-
-## Support
-
-Got questions?
-
-You have several options to get them answered:
-
-- The [Home Assistant Community Add-ons Discord chat server][discord] for add-on
-  support and feature requests.
-- The [Home Assistant Discord chat server][discord-ha] for general Home
-  Assistant discussions and questions.
-- The Home Assistant [Community Forum][forum].
-- Join the [Reddit subreddit][reddit] in [/r/homeassistant][reddit]
-
-You could also [open an issue here][issue] on GitHub.
-
-## Authors & contributors
-
-The original setup of this repository is by [Timmo][timmo].
-
-For a full list of all authors and contributors,
-check [the contributor's page][contributors].
-
-## License
-
-MIT License
-
-Copyright (c) 2018-2023 Aidan Timson
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-[addon-badge]: https://my.home-assistant.io/badges/supervisor_addon.svg
-[addon]: https://my.home-assistant.io/redirect/supervisor_addon/?addon=a0d7b954_home-panel&repository_url=https%3A%2F%2Fgithub.com%2Fhassio-addons%2Frepository
-[config]: https://home-panel-docs.timmo.dev/configui/
-[contributors]: https://github.com/hassio-addons/addon-home-panel/graphs/contributors
-[discord-ha]: https://discord.gg/c5DvZ4e
-[discord]: https://discord.me/hassioaddons
-[forum]: https://community.home-assistant.io/t/home-panel-a-touch-compatible-webapp-for-controlling-the-home/62597?u=timmo001
-[hass]: https://www.home-assistant.io/
-[issue]: https://github.com/hassio-addons/addon-home-panel/issues
-[reddit]: https://reddit.com/r/homeassistant
-[releases]: https://github.com/hassio-addons/addon-home-panel/releases
-[semver]: https://semver.org/spec/v2.0.0.html
-[timmo]: https://github.com/timmo001
+**Live** bedeutet, dass der Python-Dienst Zustandsänderungen über die WebSocket-API von Home Assistant empfängt. Die Oberfläche wartet über Ingress auf Änderungen. Bei Verbindungsproblemen wechselt der Dienst zur HTTP-Abfrage und versucht, die Live-Verbindung wiederherzustellen. Die Verlaufskurven nutzen aufgezeichnete Sensorzustände für 1, 6 oder 24 Stunden. Ohne Recorder-Daten fehlen Messwerte. Die App aktualisiert den Verlaufscache nach zwei Minuten. Leistungswerte verschiedener Zähler können sich überschneiden.
