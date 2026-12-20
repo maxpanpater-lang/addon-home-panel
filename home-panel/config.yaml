@@ -1,6 +1,6 @@
 ---
 name: Home Panel 2.0 Community
-version: "2.0.0-beta.4"
+version: "2.0.0-beta.4.1"
 slug: home_panel_community
 description: Local dashboard with room and device discovery
 arch:
@@ -8,7 +8,7 @@ arch:
   - amd64
 init: false
 ingress: true
-ingress_stream: true
+ingress_stream: false
 panel_icon: mdi:home
 ingress_port: 8099
 homeassistant_api: true

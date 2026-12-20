@@ -22,6 +22,8 @@ article b{font-size:16px;font-weight:550}strong{font-size:clamp(23px,2.2vw,31px)
 dialog{background:#142132;color:#f6f9ff;border:1px solid #ffffff20;border-radius:25px;width:min(670px,96vw);padding:22px;max-height:92dvh}dialog::backdrop{background:#050a14ac;backdrop-filter:blur(8px)}dialog small{color:#adc2d7}dialog input[type=search]{width:100%;background:#ffffff0b;cursor:text}dialog label{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff15;overflow-wrap:anywhere}input[type=checkbox]{width:18px;min-height:18px;flex:none;accent-color:#73e8cd}#results{max-height:46dvh;overflow:auto}#results h3{margin:20px 0 0;color:#8ee4d7;font-size:14px}option{color:#111;background:white}#error,#notice{color:#f4af70}footer{margin-top:32px}a{color:inherit}.kiosk nav,.kiosk .tools,.kiosk footer,.kiosk #discover{display:none}
 @media(max-width:610px){#app{padding:16px 13px 36px}main{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}article{padding:13px;border-radius:19px;min-height:170px}article b{font-size:14px}.badge{width:36px;height:36px}#hero{min-height:163px;padding:18px;align-items:flex-start;flex-direction:column}#weather{display:flex;align-items:center;gap:10px;font-size:14px}#weather b{font-size:20px}h1{font-size:33px;margin-bottom:4px}header{margin-bottom:15px}header section{gap:5px}button{padding:9px;font-size:13px}.logo{font-size:16px}.logo svg{width:23px}#status{font-size:11px}nav{gap:3px;margin:14px 0 4px}h2{font-size:19px}.bar{margin:12px 0}.tools{gap:5px}strong{font-size:21px}#discover span{display:none}dialog{padding:15px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+@media(max-width:610px){nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}nav button{font-size:12px;padding:7px 3px;gap:4px;min-height:34px}nav svg{width:16px;height:16px}nav button:last-child{margin:0;border-color:transparent}.bar select{max-width:34vw}}
 </style>
 <div id="app"><header><section class="logo">Home Panel</section><section><span id="status">Verbinde …</span><button id="theme" title="Darstellung wechseln"></button><button id="kiosk" title="Kiosk"></button><button id="discover" class="primary"><span>Geräte</span></button></section></header>
 <div id="hero">
@@ -125,7 +127,7 @@ function draw(){
 
 async function api(path,body){
  const res=await fetch(path,{signal:AbortSignal.timeout(21000),...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Panel':'1'},body:JSON.stringify(body)}:{})})
- if(!res.ok)throw Error();return res.json()
+ if(!res.ok)throw Error(String(res.status));return res.json()
 }
 async function refresh(){
  if(pending||editing||dialog.open||demo)return
@@ -175,7 +177,7 @@ $('#save').onclick=async()=>{
  const changed=items.filter(x=>!x.fixed&&x.selected!==selected.has(x.id))
  if(changed.length)await api('select',{add:changed.filter(x=>!x.selected).map(x=>x.id),remove:changed.filter(x=>x.selected).map(x=>x.id)})
  dialog.close();editing=false;page='Übersicht';area='';await refresh();draw()
- }catch{notice.textContent='Speichern fehlgeschlagen. Maximal 250 zusätzliche Entitäten.'}
+ }catch(e){notice.textContent=e.message==='413'?'Maximal 250 zusätzliche Entitäten.':'Speichern fehlgeschlagen ('+e.message+').'}
  finally{$('#save').disabled=false}
 }
 $('#room').onchange=e=>{area=e.target.value;draw()}

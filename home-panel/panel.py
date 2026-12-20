@@ -66,6 +66,21 @@ def dashboard(catalog=False):
     return dict(rows=rows,discovery=discovery,registry=bool(meta))
 
 class Panel(BaseHTTPRequestHandler):
+    def payload(self,limit):
+        if self.headers.get('Transfer-Encoding','').lower()=='chunked':
+            raw=bytearray()
+            while True:
+                line=self.rfile.readline(128)
+                size=int(line.split(b';')[0],16)
+                if size<0 or len(raw)+size>=limit: raise ValueError()
+                if size==0: break
+                raw.extend(self.rfile.read(size))
+                if self.rfile.read(2)!=b'\r\n': raise ValueError()
+        else:
+            n=int(self.headers.get('Content-Length','0'))
+            if not 0<n<limit: raise ValueError()
+            raw=self.rfile.read(n)
+        return json.loads(raw)
     def log_message(self,*args): pass
     def reply(self,status,data,mime='application/json'):
         raw=data if isinstance(data,bytes) else json.dumps(data).encode()
@@ -87,9 +102,7 @@ class Panel(BaseHTTPRequestHandler):
             if not post and route=='/catalog' and discovery:
                 return self.reply(200,dashboard(True))
             if post and route=='/select' and discovery and self.headers.get('X-Panel')=='1':
-                n=int(self.headers.get('Content-Length','0'))
-                if not 0<n<32768: return self.reply(400,{})
-                msg=json.loads(self.rfile.read(n))
+                msg=self.payload(32768)
                 plus,minus=msg.get('add'),msg.get('remove')
                 if not all(isinstance(v,list) and len(v)<=250 and all(isinstance(i,str) for i in v) for v in (plus,minus)):
                     return self.reply(400,{})
@@ -97,7 +110,7 @@ class Panel(BaseHTTPRequestHandler):
                 if set(plus)-allowed: return self.reply(403,{})
                 with lock:
                     updated=list(dict.fromkeys(i for i in extra+plus if i not in minus and i not in visible))
-                    if len(updated)>250: return self.reply(400,{})
+                    if len(updated)>250: return self.reply(413,{})
                     tmp=selection.with_suffix('.tmp')
                     tmp.write_text(json.dumps(updated))
                     tmp.replace(selection)
@@ -113,9 +126,7 @@ class Panel(BaseHTTPRequestHandler):
                 rows.sort(key=lambda row: order[row[0]])
                 return self.reply(200,rows)
             if post and route=='/control' and self.headers.get('X-Panel')=='1':
-                n=int(self.headers.get('Content-Length','0'))
-                if not 0<n<512: return self.reply(400,{})
-                msg=json.loads(self.rfile.read(n))
+                msg=self.payload(512)
                 i=msg['id']
                 domain=i.split('.')[0]
                 action=msg['action']
@@ -124,6 +135,10 @@ class Panel(BaseHTTPRequestHandler):
                 api('services/'+domain+'/turn_'+action,json.dumps({'entity_id':i}).encode())
                 return self.reply(200,{})
             self.reply(404,{})
+        except ValueError:
+            self.reply(400,{'error':'Ungültige Anfrage'})
+        except PermissionError:
+            self.reply(507,{'error':'Speicher nicht beschreibbar'})
         except Exception:
             self.reply(502,{'error':'Anfrage fehlgeschlagen'})
     def do_GET(self): self.handle_panel(False)
