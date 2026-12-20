@@ -1,5 +1,8 @@
 import os,json,urllib.request as http
 import re,time,threading
+import math
+from datetime import datetime,timezone
+from urllib.parse import urlencode
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
@@ -65,6 +68,47 @@ def dashboard(catalog=False):
         rows.append(item)
     return dict(rows=rows,discovery=discovery,registry=bool(meta))
 
+cache={}
+def history(entity,hours):
+    if hours not in (1,6,24) or not re.fullmatch(r'sensor\.[a-z0-9_]+',entity):
+        return None
+    with lock:
+        if entity not in visible and not (discovery and entity in extra): return None
+        key=(entity,hours)
+        now=int(time.time())
+        if key in cache and now-cache[key]['end']<120: return cache[key]
+    start=now-hours*3600
+    iso=datetime.fromtimestamp(start,timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    query=urlencode({'filter_entity_id':entity,'no_attributes':'1','minimal_response':'1'})
+    series=api('history/period/'+iso+'?'+query)
+    buckets={}
+    for group in series:
+        if not group or group[0].get('entity_id')!=entity: continue
+        for row in group:
+            if row.get('entity_id',entity)!=entity: continue
+            try:
+                t=max(start,int(datetime.fromisoformat(row['last_changed']).timestamp()))
+            except (TypeError,KeyError,ValueError): continue
+            try:
+                v=float(row['state'])
+                if not math.isfinite(v): v=None
+            except (TypeError,KeyError,ValueError): v=None
+            if t<=now: buckets.setdefault((t-start)*180//(hours*3600),[]).append((t,v))
+    points=[]
+    for batch in buckets.values():
+        good=[j for j,(_,v) in enumerate(batch) if v is not None]
+        keep={0,len(batch)-1}
+        if good:
+            keep.update([min(good,key=lambda j:batch[j][1]),max(good,key=lambda j:batch[j][1])])
+        if len(good)<len(batch): keep.add(next(j for j,(_,v) in enumerate(batch) if v is None))
+        points.extend(batch[j] for j in sorted(keep))
+    if points and points[-1][1] is not None: points.append((now,points[-1][1]))
+    result=dict(start=start,end=now,points=points)
+    with lock:
+        if len(cache)>=64: cache.pop(next(iter(cache)))
+        cache[key]=result
+    return result
+
 class Panel(BaseHTTPRequestHandler):
     def payload(self,limit):
         if self.headers.get('Transfer-Encoding','').lower()=='chunked':
@@ -97,6 +141,10 @@ class Panel(BaseHTTPRequestHandler):
         if not post and route=='/':
             return self.reply(200,Path('index.html').read_bytes(),'text/html; charset=utf-8')
         try:
+            if post and route=='/history' and self.headers.get('X-Panel')=='1':
+                msg=self.payload(512)
+                result=history(msg['id'],msg['hours'])
+                return self.reply(403,{}) if result is None else self.reply(200,result)
             if not post and route=='/dashboard':
                 return self.reply(200,dashboard())
             if not post and route=='/catalog' and discovery:

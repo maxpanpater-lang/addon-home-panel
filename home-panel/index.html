@@ -24,6 +24,24 @@ dialog{background:#142132;color:#f6f9ff;border:1px solid #ffffff20;border-radius
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 @media(max-width:610px){nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}nav button{font-size:12px;padding:7px 3px;gap:4px;min-height:34px}nav svg{width:16px;height:16px}nav button:last-child{margin:0;border-color:transparent}.bar select{max-width:34vw}}
+main{grid-template-columns:repeat(auto-fill,minmax(min(var(--tile,241px),100%),1fr));container-type:inline-size}
+article{position:relative;overflow:hidden}article[data-wide=true]{grid-column:span 2}
+@container (max-width:625px){article[data-wide=true]{grid-column:1/-1}}
+article[data-wide=full]{grid-column:1/-1}
+article .mini{padding:0 6px;font-size:12px;border:0;color:var(--muted);background:transparent;min-height:32px}
+.plot{width:100%;height:62px;display:block;cursor:pointer;padding:0;border:0;background:transparent;min-height:0}
+.plot svg,#curve svg{width:100%;height:100%;stroke:none;display:block}
+#curve{height:208px;position:relative;touch-action:pan-y}#curve svg{cursor:crosshair}
+#chart .row{flex-wrap:wrap}#chart section{margin:18px 0}#chart strong{font-size:23px}
+#chart small{display:block;margin:10px 0}#chart h2{overflow-wrap:anywhere;max-width:80%}
+.readout{color:var(--accent);font-size:13px;font-weight:600}
+.ring{width:64px;height:64px;display:grid;place-items:center;flex:none;border-radius:50%;background:conic-gradient(var(--tint) var(--v),#859bb32b 0)}
+.ring:before{content:'';position:absolute;width:54px;height:54px;border-radius:50%;background:#172337}
+.light .ring:before{background:#f4f8ff}.ring svg{position:relative;color:var(--tint);width:29px;height:29px}
+.clean .ring svg{animation:rotate 4s linear infinite}.split{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.split .value{flex:1}.sub span{font-weight:550}article select,article input{width:100%;min-width:0;font-size:13px;padding:8px}
+#gridTools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}#gridTools:empty{display:none}
+@media(max-width:610px){main{grid-template-columns:repeat(2,minmax(0,1fr))}article[data-wide=true]{grid-column:span 2}#sort{max-width:28vw}.bar select{max-width:31vw}.bar{gap:5px}.split{gap:7px}.plot{height:48px}#chart strong{font-size:18px}.ring{width:51px;height:51px}.ring:before{width:43px;height:43px}}
 </style>
 <div id="app"><header><section class="logo">Home Panel</section><section><span id="status">Verbinde …</span><button id="theme" title="Darstellung wechseln"></button><button id="kiosk" title="Kiosk"></button><button id="discover" class="primary"><span>Geräte</span></button></section></header>
 <div id="hero">
@@ -38,8 +56,9 @@ nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 </svg><div><time></time><h1>Mein Zuhause</h1><div id="summary"></div></div><div id="weather"></div></div>
 <nav></nav><div id="error" role="status"></div>
 <div class="bar"><h2></h2><section class="tools"><select id="room" aria-label="Raum"></select><button id="sort">Sortieren</button></section></div>
-<main></main><footer><small>Home Panel 2.0 · Beta 5　<a href="https://github.com/hassio-addons/addon-home-panel" target="_blank" rel="noreferrer">Originalprojekt ↗</a></small></footer></div>
+<div id="gridTools"></div><main></main><footer><small>Home Panel 2.0 · Beta 6　<a href="https://github.com/hassio-addons/addon-home-panel" target="_blank" rel="noreferrer">Originalprojekt ↗</a></small></footer></div>
 <dialog><div class="row"><h2>Geräte entdecken</h2><button id="close">Schließen</button></div><p id="notice"></p><input type="search" placeholder="Name, Raum oder Entität suchen" aria-label="Geräte suchen"><label><input id="more" type="checkbox">Auch Offline-Geräte und Diagnose anzeigen</label><div id="results"></div><div class="bar"><small id="count"></small><button class="primary" id="save">Übernehmen</button></div></dialog>
+<dialog id="chart"><div class="row"><h2></h2><button id="dismiss" aria-label="Verlauf schließen">×</button></div><section></section><strong></strong><div id="curve"></div><div class="row" id="axis"></div><small id="range"></small></dialog>
 <script>
 const $=q=>document.querySelector(q),dialog=$('dialog'),demo=location.protocol==='file:'
 function add(p,tag,t='',cls='',fn){let e=document.createElement(tag);e.className=cls;e.textContent=t;if(fn)e.onclick=fn;p.append(e);return e}
@@ -72,31 +91,138 @@ const categories={'Übersicht':'home','Räume':'expand','Klima':'temperature','E
 const group=x=>['power','energy'].includes(x.kind)?'Energie':['temperature','humidity','weather','climate'].includes(type(x))?'Klima':'Technik'
 function clock(){$('time').textContent=new Date().toLocaleString('de-DE',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}
 function move(id,n){let a=cards().map(x=>x.id),j=a.indexOf(id);if(j<0||n<0||n>=a.length)return;a.splice(j,1);a.splice(n,0,id);order=a;save('hp2order',a);draw()}
+let layout=Object.fromEntries(read('hp6layout')),density=read('hp6density')[0]||241
+const chart=$('#chart'),plots=new Map(),watts=x=>['W','kW'].includes(x.unit),numeric=x=>domain(x)==='sensor'&&!x.offline&&x.state!==''&&Number.isFinite(Number(x.state))
+const pretty=x=>layout[x.id]?.name||label(x).replace(/Humidity/ig,'Luftfeuchte').replace(/Temp (.+?) Temperatur$/,'$1 · Temperatur').replace(/Temp (.+?) Luftfeuchte$/,'$1 · Luftfeuchte')
+function pref(id,change){layout[id]={...layout[id],...change};save('hp6layout',Object.entries(layout))}
+function choose(p,options,current,fn,title){
+ const s=add(p,'select');s.setAttribute('aria-label',title)
+ for(let [k,v] of options)add(s,'option',v).value=k
+ s.value=current;s.onchange=()=>{fn(s.value);draw()};return s
+}
 function cards(){
  const rows=data.rows.map(x=>({...x,parts:[]})),rank=x=>order.includes(x.id)?order.indexOf(x.id):Infinity
  const hidden=new Set()
- if(page==='Übersicht'||page==='Räume'){
+ if(page==='Übersicht'||page==='Räume'||page==='Technik'){
  for(let x of rows.filter(r=>['vacuum','climate','light','fan','media_player'].includes(domain(r))&&r.device)){
- x.parts=rows.filter(r=>r.device===x.device&&domain(r)==='sensor'&&!hidden.has(r.id)).slice(0,4)
+ x.parts=rows.filter(r=>r.device===x.device&&domain(r)==='sensor'&&!hidden.has(r.id)&&(!area||zone(r)===area)).slice(0,4)
  x.parts.forEach(r=>hidden.add(r.id))
- }}
- return rows.filter(x=>!hidden.has(x.id)&&(!area||zone(x)===area)&&(page==='Übersicht'||page==='Räume'||group(x)===page||page==='Favoriten'&&fav.includes(x.id))).sort((a,b)=>rank(a)-rank(b))
+ }
+ for(let x of rows.filter(r=>type(r)==='battery'&&!hidden.has(r.id))){
+  const heat=rows.find(y=>y.device&&y.device===x.device&&type(y)==='temperature'&&/battery|akku/i.test(y.name)&&!hidden.has(y.id))
+  if(heat&&(!area||zone(heat)===area)){x.parts.push(heat);hidden.add(heat.id)}
+ }
+ for(let x of rows.filter(r=>type(r)==='pc')){
+  let candidates=rows.filter(y=>watts(y)&&/\b(pc|computer|desktop)\b/i.test(y.name))
+  let power=rows.find(y=>y.id===layout[x.id]?.power&&watts(y))||(!layout[x.id]?.power&&candidates.length===1?candidates[0]:null)
+  if(power&&!hidden.has(power.id)&&(!area||zone(power)===area)){x.parts.push(power);hidden.add(power.id)}
+ }
+ }
+ return rows.filter(x=>!hidden.has(x.id)&&(!area||zone(x)===area)&&(page==='Übersicht'||page==='Räume'||group(x)===page||page==='Energie'&&watts(x)||page==='Favoriten'&&fav.includes(x.id))).sort((a,b)=>rank(a)-rank(b))
 }
+const stamp=t=>new Date(t*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
+function series(x,h){
+ const key=x.id+'-'+h,old=plots.get(key)
+ if(old&&Date.now()-old.at<120000)return old.job
+ const job=api('history',{id:x.id,hours:h}).catch(e=>{plots.delete(key);throw e})
+ plots.set(key,{at:Date.now(),job});return job
+}
+function graph(node,r,mini){
+ node.replaceChildren()
+ const points=r.points,values=points.map(p=>p[1]).filter(v=>v!==null)
+ if(!values.length){node.textContent='Keine Messwerte im Zeitraum';return}
+ const lo=Math.min(...values),hi=Math.max(...values),height=mini?62:200
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg')
+ svg.setAttribute('viewBox','0 0 600 '+height);svg.setAttribute('preserveAspectRatio','none');node.append(svg)
+ function path(d,fill,stroke,width=1){
+  const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill',fill);p.setAttribute('stroke',stroke)
+  p.setAttribute('stroke-width',width);p.setAttribute('vector-effect','non-scaling-stroke');svg.append(p);return p
+ }
+ if(!mini)for(let y of [10,55,100,145,190])path('M0 '+y+'H600','none','#ffffff18')
+ let line='',left,right
+ function flush(){
+  if(line){path(line+' L'+right+' '+height+' L'+left+' '+height+'Z','var(--accent)','none').setAttribute('opacity','.1');path(line,'none','var(--accent)',2)}
+  line=''
+ }
+ for(let [t,v] of points){
+  if(v===null){flush();continue}
+  const x=600*(t-r.start)/(r.end-r.start),y=hi===lo?height/2:6+(height-12)*(hi-v)/(hi-lo)
+  if(!line)left=x
+  right=x;line+=(line?' H'+x+' V':'M'+x+' ')+y
+ }
+ flush();return {lo,hi,cursor:mini?null:path('M600 0V200','none','#ffffff90')}
+}
+async function preview(card,x){
+ const p=add(card,'button','','plot',()=>details(x,6));p.setAttribute('aria-label','6 Stunden · '+pretty(x))
+ try{const r=await series(x,6);if(!p.isConnected)return
+ const g=graph(p,r,true)
+ if(g)add(card,'small',stamp(r.start)+' – '+stamp(r.end)+' · '+fmt(g.lo)+' bis '+fmt(g.hi)+' '+x.unit)
+ }
+ catch{p.remove()}
+}
+let request=0
+async function details(x,h){
+ const token=++request
+ if(!chart.open)chart.showModal()
+ $('#chart h2').textContent=pretty(x)
+ const buttons=$('#chart section'),plot=$('#curve'),v=$('#chart strong'),axis=$('#axis'),range=$('#range')
+ buttons.replaceChildren();axis.replaceChildren();range.textContent='';v.textContent='';plot.textContent='Verlauf wird geladen …';plot.onpointermove=null
+ for(let t of [1,6,24])add(buttons,'button',t+' Std.',t===h?'active':'',()=>details(x,t))
+ try{
+  const r=await series(x,h)
+  if(token!==request)return
+  const g=graph(plot,r,false)
+  if(!g)return
+  const unit=' '+x.unit
+  for(let f of [0,.5,1])add(axis,'small',stamp(r.start+(r.end-r.start)*f))
+  range.textContent='Minimum '+fmt(g.lo)+unit+' · Maximum '+fmt(g.hi)+unit
+  function pick(f){
+   const time=r.start+f*(r.end-r.start),p=r.points.filter(p=>p[0]<=time).at(-1)
+   v.textContent=stamp(time)+' · '+(p&&p[1]!==null?fmt(p[1])+unit:'Keine Daten')
+   g.cursor.setAttribute('d','M'+600*f+' 0V200')
+  }
+  pick(1)
+  plot.onpointermove=e=>{let b=plot.getBoundingClientRect();pick(Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)))}
+ }catch{if(token===request)plot.textContent='Verlauf in Home Assistant nicht verfügbar.'}
+}
+$('#dismiss').onclick=()=>chart.close()
+chart.onclose=()=>{request++;refresh()}
 function tile(parent,x,n,total){
  const k=type(x),live=['on','cleaning','charging','playing','heat'].includes(x.state)
  const card=add(parent,'article','',x.offline?'off':live?'live':'')
+ const size=layout[x.id]?.size||'auto'
+ card.dataset.wide=size==='full'?'full':String(size==='wide'||size==='auto'&&(['pc','vacuum'].includes(k)||watts(x)||k==='battery'&&x.parts.length>0))
+ const source=[x,...x.parts].find(watts)||x
  const line=add(card,'div','','row')
  icon(add(line,'span','','badge '+(['temperature','light','power'].includes(k)?'warm':['battery','vacuum','pc'].includes(k)?'green':['camera','fan'].includes(k)?'violet':'')+(live&&k==='fan'?' spin':'')),k)
  const star=add(line,'button','','star',()=>{fav=fav.includes(x.id)?fav.filter(i=>i!==x.id):[...fav,x.id];save('hp2fav',fav);draw()})
  icon(star,'star');star.setAttribute('aria-label','Favorit '+x.name);star.setAttribute('aria-pressed',fav.includes(x.id))
  add(card,'small',x.area||({light:'Licht',camera:'Kamera',weather:'Wetter',sensor:'Messwert',binary_sensor:'Status',vacuum:'Saugroboter',switch:'Schalter'}[domain(x)]||'Gerät'))
- add(card,'b',label(x)).title=x.id
- const row=add(card,'div','','row value'),v=add(row,'strong',value(x))
+ add(card,'b',pretty(x)).title=x.id
+ const split=add(card,'div','','split')
+ const battery=[x,...x.parts].find(r=>r.kind==='battery'&&numeric(r))
+ if(battery){
+  const ring=add(split,'div','','ring')
+  ring.style.setProperty('--v',Math.max(0,Math.min(100,+battery.state))+'%')
+  ring.style.setProperty('--tint',+battery.state<20?'#f57874':+battery.state<40?'#ffbf68':'#43cbac')
+  icon(ring,k==='vacuum'?'vacuum':'battery')
+  if(x.state==='cleaning')card.classList.add('clean')
+ }
+ const row=add(split,'div','','row value'),v=add(row,'strong',value(x))
  if(!x.offline&&x.unit)add(v,'small',' '+x.unit)
- if(x.unit==='%'&&!x.offline){let m=add(card,'meter');m.max=100;m.value=Number(x.state);m.setAttribute('aria-label',x.name)}
+ if(x.unit==='%'&&!battery&&!x.offline){let m=add(card,'meter');m.max=100;m.value=Number(x.state);m.setAttribute('aria-label',x.name)}
  if(x.temp!=null)add(card,'small',fmt(x.temp)+' '+x.tempUnit+(x.humidity!=null?' · '+x.humidity+' %':''))
- for(let p of x.parts){let r=add(card,'div','','row sub');add(r,'small',label(p).replace(x.name,'').trim()||label(p));add(r,'span',value(p)+(p.offline?'':' '+p.unit))}
+ for(let p of x.parts){let r=add(card,'div','','row sub');add(r,'small',pretty(p).replace(x.name,'').trim()||pretty(p));add(r,'span',value(p)+(p.offline?'':' '+p.unit),'readout')}
+ if(!editing&&!demo&&numeric(source)){
+  if((watts(source)||page==='Energie')&&(n===undefined||n<12))preview(card,source)
+  add(card,'button',watts(source)?'Leistung · Verlauf':'Verlauf','mini',()=>details(source,6))
+ }
+ if(!editing&&!demo)for(let part of x.parts.filter(p=>numeric(p)&&p.id!==source.id))add(card,'button',pretty(part).replace(x.name,'').trim()+' · Verlauf','mini',()=>details(part,6))
  if(editing){
+ const field=add(card,'input');field.placeholder=label(x);field.value=layout[x.id]?.name||'';field.maxLength=55;field.setAttribute('aria-label','Anzeigename '+x.name)
+ field.onchange=()=>pref(x.id,{name:field.value.trim()})
+ choose(card,[['auto','Automatisch'],['small','1 Spalte'],['wide','2 Spalten'],['full','Ganze Zeile']],size,s=>pref(x.id,{size:s}),'Breite '+x.name)
+ if(k==='pc')choose(card,[['','Leistung automatisch'],['none','Keine Zuordnung'],...data.rows.filter(watts).map(y=>[y.id,pretty(y)])],layout[x.id]?.power||'',power=>pref(x.id,{power}),'PC-Leistung')
  card.draggable=true;card.ondragstart=e=>{drag=x.id;e.dataTransfer.setData('text/plain',drag)}
  card.ondragover=e=>{e.preventDefault();card.classList.add('over')};card.ondragleave=()=>card.classList.remove('over')
  card.ondrop=e=>{e.preventDefault();move(drag,n);drag=null};card.ondragend=()=>drag=null
@@ -113,11 +239,18 @@ function draw(){
  add(room,'option','Alle Räume').value=''
  rooms.forEach(z=>add(room,'option',z).value=z);room.value=area;room.disabled=editing
  for(let [p,k] of Object.entries(categories))icon(add(nav,'button',p,page===p?'active':'',()=>{page=p;area='';editing=false;draw()}),k)
- $('#sort').textContent=editing?'Fertig':'Sortieren'
+ $('#sort').textContent=editing?'Fertig':'Layout'
+ main.style.setProperty('--tile',density+'px')
+ const tools=$('#gridTools');tools.replaceChildren()
+ if(editing){
+ choose(tools,[[195,'Kompakt'],[241,'Standard'],[305,'Groß']],density,v=>{density=Number(v);save('hp6density',[density])},'Rasterdichte')
+ add(tools,'small','Ziehen oder Pfeile nutzen · Namen und Breite pro Kachel · Speicherung in diesem Browser')
+ }
  $('#summary').textContent=rows.length+' Entitäten · '+rows.filter(x=>x.offline).length+' ohne Daten'
  const weather=rows.find(x=>domain(x)==='weather'),w=$('#weather');w.replaceChildren()
  if(weather){if(weather.temp!=null)add(w,'b',fmt(weather.temp)+' '+weather.tempUnit);add(w,'span',value(weather))}
  const a=cards()
+ if(page==='Energie'&&a.length&&!editing)add(tools,'small','Einzelmessungen · Die Werte können sich überschneiden und werden nicht addiert.')
  $('.bar h2').textContent=editing?'Reihenfolge':page
  if(page==='Räume'&&!area){
  for(let z of rooms){add(main,'h2',z).style.gridColumn='1/-1';a.filter(x=>zone(x)===z).forEach(x=>tile(main,x))}
@@ -130,12 +263,13 @@ async function api(path,body){
  if(!res.ok)throw Error(String(res.status));return res.json()
 }
 async function refresh(){
- if(pending||editing||dialog.open||demo)return
+ if(pending||editing||dialog.open||chart.open||demo)return
  pending=true
  try{
  const next=await api('dashboard')
  if(editing)return
- const changed=!online||JSON.stringify(next)!==JSON.stringify(data)
+ const changed=!online||JSON.stringify(next)!==JSON.stringify(data)||[...plots.values()].some(p=>Date.now()-p.at>=120000)
+ for(let [key,p] of plots)if(Date.now()-p.at>=120000)plots.delete(key)
  data=next;online=true;$('#status').textContent='Verbunden';$('#error').textContent=''
  if(changed)draw()
  }catch{online=false;$('#status').textContent='Offline';$('#error').textContent='Verbindung unterbrochen. Angezeigt werden die letzten Werte.';if(!editing)draw()}
