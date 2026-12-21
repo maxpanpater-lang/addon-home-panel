@@ -1,42 +1,33 @@
-# Home Panel 2.0.0 Community
+# Home Panel Community 2.1.0
 
-Ein lokales Dashboard für Home Assistant mit Raumansicht, Geräteauswahl, Verlaufskurven und Kiosk-Modus. Die App läuft über Ingress auf amd64 und aarch64. Sie ändert keine bestehenden Home-Assistant-Dashboards.
+A dashboard for Home Assistant OS with a configurable glass theme, device discovery, live readings, history charts and a kiosk view. Runs through Ingress on amd64 and aarch64. Existing Home Assistant dashboards stay separate.
 
-## Installation
+[![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmaxpanpater-lang%2Faddon-home-panel)
 
-1. Im App-Store von Home Assistant unter **Repositorys** die Adresse `https://github.com/maxpanpater-lang/addon-home-panel` hinzufügen.
-2. **Home Panel 2.0 Community** installieren. Der Supervisor baut das Image lokal. Für den Build braucht er Zugang zu Docker Hub und PyPI.
-3. In der Konfiguration feste Entitäten eintragen oder die Geräteerkennung für vertrauenswürdige Nutzer aktivieren. Speichern und die App starten. Nach Optionsänderungen die App neu starten.
-4. Über **Benutzeroberfläche öffnen** das Panel aufrufen. Optional die Verknüpfung in der Seitenleiste einschalten.
+## Install
 
-## Zugriff
+1. Use the button above or add `https://github.com/maxpanpater-lang/addon-home-panel` under **Settings → Apps → App store → Repositories**.
+2. Install **Home Panel Community**. The first build needs access to Docker Hub and PyPI.
+3. In Configuration, select fixed entities or enable discovery for trusted users. Save, start the app and open its web UI.
+4. Choose a language and follow the optional guide. Return any time via **Settings → Setup**.
 
-Alle Personen mit Panel-Zugang teilen dieselben Freigaben, die Geräteauswahl und eine gemeinsame Layoutvorlage. Es gibt keine getrennten Benutzerrollen im Panel. Zugriff nur vertrauenswürdigen Personen gewähren. Für die HA-API verwendet der Dienst das Supervisor-Token serverseitig. Manuelle Zugangsdaten sind nicht erforderlich.
+Upgrading from 2.0? Back up the app and export your layout first. Update the existing Community app. It keeps its slug and server-side selection. The local preview is a separate installation. Browser profiles, credentials and radar consent from the preview are not migrated automatically.
 
-```yaml
-discovery: false
-entities: []
-controls: []
-pictures: []
-```
+## Choose a workflow
 
-- **entities** bestimmt die festen Entitäten. Die Liste bleibt bei Änderungen im Gerätedialog erhalten.
-- **discovery** erlaubt allen Panel-Nutzern, Namen, IDs, Räume und Verfügbarkeit unterstützter Entitäten zu sehen. Über **Geräte** lassen sich bis zu 250 zusätzliche Entitäten für alle auswählen. Bei deaktivierter Erkennung blendet die App diese Auswahl aus.
-- **controls** erlaubt nur explizit aufgeführte feste Entitäten. Licht, Schalter und Ventilatoren unterstützen Ein und Aus. Saugroboter unterstützen je nach Integration Start, Pause und Rückkehr. Für Wake-on-LAN muss die feste Button-ID auf `_wake_on_lan` enden. Bei einem Upgrade bestehende Freigaben vorab prüfen.
-- **pictures** erlaubt Standbilder fester Kamera-Entitäten auf Abruf. Es gibt keinen Videostream. Ohne Freigabe zeigt die Kachel nur den Zustand.
+- **Manual or local rules** work without AI. Drag and resize tiles in fixed, fine or free layouts.
+- **External AI** prepares a prompt for your preferred chat. Check it before sharing and review the returned JSON locally.
+- **Ollama or OpenAI** can suggest groups on request. OpenAI requires separate API billing or credits.
+- **Display profiles** include phone, wall tablet, desktop and energy presets. English and German are the main languages. Another 38 language packs cover core actions with English fallback.
 
-## Bedienung
+Read the [setup and provider guide](home-panel/DOCS.md) and [release notes](home-panel/CHANGELOG.md).
 
-**Layout** öffnet die Bearbeitung. Per Ziehen oder Pfeiltasten die Reihenfolge ändern, Anzeigenamen und Kachelbreite anpassen. Bei PC-Kacheln den Leistungssensor überprüfen. Eine automatische Zuordnung nach Namen kann ungenau sein. CPU- und GPU-Daten benötigen passende Sensoren in Home Assistant.
+## Access and privacy
 
-**Einstellungen** speichert eine gemeinsame Vorlage im Add-on. Auf weiteren Geräten die Vorlage bewusst laden. Die lokale Auswahl von Akzentfarbe, Nachtmodus und Kiosk bleibt gerätespezifisch. Der JSON-Export enthält private Entitäts-IDs und Namen. Exportdateien privat aufbewahren. Vor einem Update ein App-Backup erstellen. Bei Problemen die letzte funktionierende Version aus dem Backup wiederherstellen und die Oberfläche neu laden.
+All panel users share the server-side device selection, configured controls, camera permissions and access to enabled providers. Provider requests can incur charges. Leave controls, pictures and provider options empty unless you trust everyone with access. Browser profiles are preferences, not user accounts. Nearby aircraft is opt-in and shares an approximate location with adsb.lol. Treat exported layouts and backups as private.
 
-**Kiosk** reduziert die Bedienelemente im Panel. Die Home-Assistant-Navigation, die Bildschirmsperre und der Ruhezustand des Geräts bleiben unter Kontrolle des Browsers und des Betriebssystems. Eine bewegte Uhr lässt sich nach 1, 5 oder 15 Minuten einblenden. Antippen führt zurück. Der Nachtmodus dimmt das Panel von 22 bis 6 Uhr nach Gerätezeit.
+## Development
 
-**Live** bedeutet, dass der Python-Dienst Zustandsänderungen über die WebSocket-API von Home Assistant empfängt. Die Oberfläche wartet über Ingress auf Änderungen. Bei Verbindungsproblemen wechselt der Dienst zur HTTP-Abfrage und versucht, die Live-Verbindung wiederherzustellen. Die Verlaufskurven nutzen aufgezeichnete Sensorzustände für 1, 6 oder 24 Stunden. Ohne Recorder-Daten fehlen Messwerte. Die App aktualisiert den Verlaufscache nach zwei Minuten. Leistungswerte verschiedener Zähler können sich überschneiden.
+Open `home-panel/index.html` in a browser to explore simulated data. Run `python -m unittest discover -s home-panel` for backend tests. With Playwright and Google Chrome installed, run `node home-panel/onboarding.cjs` from the repository root for the simulated first-run and import tests.
 
-## Entwicklung und Herkunft
-
-Zum Testen im Ordner `home-panel` den Befehl `python -m unittest -v test_panel` ausführen. Die Tests simulieren Home Assistant. Die lokal geöffnete `index.html` zeigt Beispieldaten.
-
-Dieser Community-Fork führt die [ursprüngliche Add-on-Konfiguration](https://github.com/hassio-addons/addon-home-panel/tree/367ed2e3979acbea12ecdd042ae687d40dc5c5bc) mit eigener Oberfläche und eigenem Python-Dienst weiter. Das alte rootfs wird nicht ins Image kopiert. Layouts der früheren timmo001-Anwendung werden nicht importiert. Siehe [UPSTREAM.md](UPSTREAM.md) und [LICENSE.md](LICENSE.md).
+This fork continues the [original add-on](https://github.com/hassio-addons/addon-home-panel/tree/367ed2e3979acbea12ecdd042ae687d40dc5c5bc) with a new Python service and frontend. The legacy rootfs is not included in the image. Legacy timmo001 layouts are not imported. See [UPSTREAM.md](UPSTREAM.md) and [LICENSE.md](LICENSE.md).
